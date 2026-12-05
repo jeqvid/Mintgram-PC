@@ -1,0 +1,290 @@
+name: Build Nullgram (Windows)
+
+# Builds Nullgram for Windows x64 in two stages:
+#  1. "Libraries" compiles Qt, FFmpeg, WebRTC and the rest of Telegram
+#     Desktop's dependencies and caches them. The first run takes hours;
+#     later runs reuse the cache and finish this stage in a minute. If it
+#     runs out of time, its progress is saved: use "Re-run failed jobs"
+#     and it carries on where it stopped.
+#  2. "Nullgram" downloads Telegram Desktop at the version in
+#     TDESKTOP_VERSION, applies patches/*.patch and branding/icon.png,
+#     and builds Nullgram.exe. Download it from the run's Artifacts.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  API_ID: "30842837"
+  TD_DIR_NAME: tdesktop
+
+jobs:
+
+  libraries:
+    name: Libraries
+    runs-on: windows-latest
+    timeout-minutes: 360
+    outputs:
+      cache_key: ${{ steps.key.outputs.cache_key }}
+
+    defaults:
+      run:
+        shell: cmd
+
+    steps:
+      - name: Clean up preinstalled software.
+        shell: pwsh
+        run: |
+          Get-Service docker -ErrorAction SilentlyContinue | Stop-Service -ErrorAction SilentlyContinue
+          wsl --shutdown 2> $null
+          Remove-Item "C:\Android\android-sdk", "C:\Program Files\dotnet", "C:\Miniconda", "C:\msys64", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup", "C:\Program Files\PostgreSQL", "C:\Program Files\MongoDB", "C:\Program Files\MySQL", "C:\ghcup", "C:\Program Files\LLVM", "C:\vcpkg", "C:\selenium", "C:\Program Files\R", "C:\rtools*", "C:\ProgramData\Package Cache" -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item C:\hostedtoolcache\windows\Go*, C:\hostedtoolcache\windows\Ruby*, C:\hostedtoolcache\windows\PyPy*, C:\hostedtoolcache\windows\Java_* -Recurse -Force -ErrorAction SilentlyContinue
+          exit 0
+
+      - name: Prepare directories.
+        run: |
+          git config --global core.autocrlf false
+          mkdir %userprofile%\TBuild\Libraries
+          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
+          echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
+          echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
+
+      - name: Clone Nullgram.
+        uses: actions/checkout@v7
+        with:
+          path: nullgram
+
+      - name: Read Telegram Desktop version.
+        shell: bash
+        run: echo "TDESKTOP_VERSION=$(tr -d ' \r\n' < nullgram/TDESKTOP_VERSION)" >> $GITHUB_ENV
+
+      - name: Clone Telegram Desktop.
+        uses: actions/checkout@v7
+        with:
+          repository: telegramdesktop/tdesktop
+          ref: ${{ env.TDESKTOP_VERSION }}
+          submodules: recursive
+          path: ${{ env.TBUILD }}\${{ env.TD_DIR_NAME }}
+
+      - name: First set up.
+        id: key
+        shell: bash
+        run: |
+          TD=$TBUILD/$TD_DIR_NAME
+          SDK="$(grep "SDK version" $TD/docs/building-win.md | sed -r 's/.*\*\*(.*)\*\* SDK version.*/\1/')"
+          echo "SDK=$SDK" >> $GITHUB_ENV
+
+          sed -i '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/${_Zi}//' "$PROGRAMFILES"/CMake/share/cmake*/Modules/Platform/Windows-MSVC.cmake
+
+          sha256sum $TD/Telegram/build/prepare/prepare.py | awk '{ print $1 }' > CACHE_KEY.txt
+          echo "$SDK" >> CACHE_KEY.txt
+          echo "release-and-debug" >> CACHE_KEY.txt
+          KEY="nullgram-win64-libs-$(sha256sum CACHE_KEY.txt | awk '{ print $1 }')"
+          echo "CACHE_KEY=$KEY" >> $GITHUB_ENV
+          echo "cache_key=$KEY" >> $GITHUB_OUTPUT
+
+          git config --global user.email "build@nullgram.local"
+          git config --global user.name "Nullgram Build"
+
+      - name: Check for finished libraries.
+        id: done
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ env.TBUILD }}\ThirdParty
+            ${{ env.LibrariesPath }}
+          key: ${{ env.CACHE_KEY }}-done
+          lookup-only: true
+
+      - name: Restore partly built libraries.
+        if: steps.done.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ env.TBUILD }}\ThirdParty
+            ${{ env.LibrariesPath }}
+          key: ${{ env.CACHE_KEY }}-partial-
+          restore-keys: ${{ env.CACHE_KEY }}-partial-
+
+      - uses: Eden-CI/msvc-dev-cmd@master
+        name: Native Tools Command Prompt.
+        if: steps.done.outputs.cache-hit != 'true'
+        with:
+          arch: x64
+          sdk: ${{ env.SDK }}
+          toolset: '14.44'
+
+      - name: NuGet sources.
+        if: steps.done.outputs.cache-hit != 'true'
+        run: |
+          nuget sources Disable -Name "Microsoft Visual Studio Offline Packages"
+          nuget sources Add -Source https://api.nuget.org/v3/index.json & exit 0
+
+      - name: Build libraries.
+        id: libs
+        if: steps.done.outputs.cache-hit != 'true'
+        timeout-minutes: 320
+        run: |
+          set CARGO_INCREMENTAL=0
+          %TBUILD%\%TD_DIR_NAME%\Telegram\build\prepare\win.bat silent
+
+      - name: Free up some disk space.
+        if: steps.done.outputs.cache-hit != 'true' && steps.libs.outcome == 'success'
+        shell: bash
+        run: bash "$TBUILD/$TD_DIR_NAME/Telegram/build/prune_libraries.sh" "$LibrariesPath" tdesktop_rust/out -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*'
+
+      - name: Save finished libraries.
+        if: steps.done.outputs.cache-hit != 'true' && steps.libs.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ env.TBUILD }}\ThirdParty
+            ${{ env.LibrariesPath }}
+          key: ${{ env.CACHE_KEY }}-done
+
+      - name: Save progress so a re-run can continue.
+        if: always() && steps.done.outputs.cache-hit != 'true' && steps.libs.outcome != 'success' && steps.libs.outcome != 'skipped'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ env.TBUILD }}\ThirdParty
+            ${{ env.LibrariesPath }}
+          key: ${{ env.CACHE_KEY }}-partial-${{ github.run_id }}-${{ github.run_attempt }}
+
+  nullgram:
+    name: Nullgram
+    needs: libraries
+    runs-on: windows-latest
+    timeout-minutes: 360
+
+    defaults:
+      run:
+        shell: cmd
+
+    env:
+      CACHE_KEY: ${{ needs.libraries.outputs.cache_key }}
+
+    steps:
+      - name: Clean up preinstalled software.
+        shell: pwsh
+        run: |
+          Get-Service docker -ErrorAction SilentlyContinue | Stop-Service -ErrorAction SilentlyContinue
+          wsl --shutdown 2> $null
+          Remove-Item "C:\Android\android-sdk", "C:\Program Files\dotnet", "C:\Miniconda", "C:\msys64", "$env:USERPROFILE\.cargo", "$env:USERPROFILE\.rustup", "C:\Program Files\PostgreSQL", "C:\Program Files\MongoDB", "C:\Program Files\MySQL", "C:\ghcup", "C:\Program Files\LLVM", "C:\vcpkg", "C:\selenium", "C:\Program Files\R", "C:\rtools*", "C:\ProgramData\Package Cache" -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-Item C:\hostedtoolcache\windows\Go*, C:\hostedtoolcache\windows\Ruby*, C:\hostedtoolcache\windows\PyPy*, C:\hostedtoolcache\windows\Java_* -Recurse -Force -ErrorAction SilentlyContinue
+          exit 0
+
+      - name: Check the API_HASH secret.
+        env:
+          API_HASH: ${{ secrets.API_HASH }}
+        run: |
+          if "%API_HASH%"=="" (
+            echo The API_HASH secret is missing. Add it in Settings - Secrets and variables - Actions.
+            exit /b 1
+          )
+
+      - name: Prepare directories.
+        run: |
+          git config --global core.autocrlf false
+          mkdir %userprofile%\TBuild\Libraries
+          mklink /d %GITHUB_WORKSPACE%\TBuild %userprofile%\TBuild
+          echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
+          echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
+
+      - name: Clone Nullgram.
+        uses: actions/checkout@v7
+        with:
+          path: nullgram
+
+      - name: Read Telegram Desktop version.
+        shell: bash
+        run: echo "TDESKTOP_VERSION=$(tr -d ' \r\n' < nullgram/TDESKTOP_VERSION)" >> $GITHUB_ENV
+
+      - name: Clone Telegram Desktop.
+        uses: actions/checkout@v7
+        with:
+          repository: telegramdesktop/tdesktop
+          ref: ${{ env.TDESKTOP_VERSION }}
+          submodules: recursive
+          path: ${{ env.TBUILD }}\${{ env.TD_DIR_NAME }}
+
+      - name: Apply Nullgram patches.
+        shell: bash
+        run: |
+          cd "$TBUILD/$TD_DIR_NAME"
+          for patch in "$GITHUB_WORKSPACE"/nullgram/patches/*.patch; do
+            echo "Applying $(basename "$patch")"
+            git apply --whitespace=nowarn "$patch"
+          done
+
+      - name: Apply Nullgram icon.
+        shell: pwsh
+        run: |
+          python -m pip install --quiet pillow
+          python nullgram\scripts\apply_icon.py "$env:TBUILD\$env:TD_DIR_NAME" nullgram\branding\icon.png
+
+      - name: First set up.
+        shell: bash
+        run: |
+          TD=$TBUILD/$TD_DIR_NAME
+          SDK="$(grep "SDK version" $TD/docs/building-win.md | sed -r 's/.*\*\*(.*)\*\* SDK version.*/\1/')"
+          echo "SDK=$SDK" >> $GITHUB_ENV
+          sed -i '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/${_Zi}//' "$PROGRAMFILES"/CMake/share/cmake*/Modules/Platform/Windows-MSVC.cmake
+
+      - uses: Eden-CI/msvc-dev-cmd@master
+        name: Native Tools Command Prompt.
+        with:
+          arch: x64
+          sdk: ${{ env.SDK }}
+          toolset: '14.44'
+
+      - name: Restore libraries.
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ env.TBUILD }}\ThirdParty
+            ${{ env.LibrariesPath }}
+          key: ${{ env.CACHE_KEY }}-done
+          fail-on-cache-miss: true
+
+      - name: Build Nullgram.
+        env:
+          API_HASH: ${{ secrets.API_HASH }}
+        run: |
+          cd %TBUILD%\%TD_DIR_NAME%\Telegram
+
+          call configure.bat x64 ^
+          -D TDESKTOP_API_ID=%API_ID% ^
+          -D TDESKTOP_API_HASH=%API_HASH% ^
+          -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
+          -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
+          if errorlevel 1 exit /b 1
+
+          cmake --build ..\out --config Release --parallel
+
+      - name: Package.
+        shell: pwsh
+        run: |
+          $out = "$env:TBUILD\$env:TD_DIR_NAME\out\Release"
+          $dest = "artifact\Nullgram"
+          New-Item -ItemType Directory -Force $dest | Out-Null
+          Get-ChildItem $out -File | Where-Object {
+            ($_.Extension -in '.exe', '.dll') -and ($_.Name -notin 'Updater.exe', 'Packer.exe')
+          } | Copy-Item -Destination $dest
+          if (Test-Path "$out\modules") { Copy-Item "$out\modules" $dest -Recurse }
+          if (-not (Test-Path "$dest\Nullgram.exe")) { throw "Nullgram.exe was not built" }
+          Get-ChildItem $dest -Recurse | Select-Object FullName, Length
+
+      - name: Upload Nullgram.
+        uses: actions/upload-artifact@v7
+        with:
+          name: Nullgram-windows-x64
+          path: artifact\Nullgram\
+          retention-days: 30

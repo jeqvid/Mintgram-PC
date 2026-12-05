@@ -1,0 +1,144 @@
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index f5d372a..07a6a6b 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -3113,7 +3113,7 @@ else()
+         set(bundle_identifier "com.tdesktop.Telegram")
+     endif()
+     set(bundle_entitlements "Telegram.entitlements")
+-    set(output_name "Telegram")
++    set(output_name "Nullgram")
+ endif()
+ 
+ if (CMAKE_GENERATOR STREQUAL Xcode)
+diff --git a/Telegram/Resources/winrc/Telegram.rc b/Telegram/Resources/winrc/Telegram.rc
+index 25b1df7..b5806cd 100644
+--- a/Telegram/Resources/winrc/Telegram.rc
++++ b/Telegram/Resources/winrc/Telegram.rc
+@@ -60,11 +60,11 @@ BEGIN
+     BEGIN
+         BLOCK "040904b0"
+         BEGIN
+-            VALUE "CompanyName", "Telegram FZ-LLC"
+-            VALUE "FileDescription", "Telegram Desktop"
++            VALUE "CompanyName", "Nullgram"
++            VALUE "FileDescription", "Nullgram"
+             VALUE "FileVersion", "7.5.1.0"
+             VALUE "LegalCopyright", "Copyright (C) 2014-2026"
+-            VALUE "ProductName", "Telegram Desktop"
++            VALUE "ProductName", "Nullgram"
+             VALUE "ProductVersion", "7.5.1.0"
+         END
+     END
+diff --git a/Telegram/SourceFiles/_other/startup_task_win.cpp b/Telegram/SourceFiles/_other/startup_task_win.cpp
+index a54b941..2b4786c 100644
+--- a/Telegram/SourceFiles/_other/startup_task_win.cpp
++++ b/Telegram/SourceFiles/_other/startup_task_win.cpp
+@@ -46,7 +46,7 @@ int APIENTRY wWinMain(
+ 		ShellExecute(
+ 			nullptr,
+ 			nullptr,
+-			(directory + L"\\Telegram.exe").c_str(),
++			(directory + L"\\Nullgram.exe").c_str(),
+ 			L"-autostart",
+ 			directory.data(),
+ 			SW_SHOWNORMAL);
+diff --git a/Telegram/SourceFiles/chat_helpers/spellchecker_common.cpp b/Telegram/SourceFiles/chat_helpers/spellchecker_common.cpp
+index f0ff359..9db8700 100644
+--- a/Telegram/SourceFiles/chat_helpers/spellchecker_common.cpp
++++ b/Telegram/SourceFiles/chat_helpers/spellchecker_common.cpp
+@@ -43,6 +43,7 @@ constexpr auto kDictExtensions = { "dic", "aff" };
+ 
+ constexpr auto kExceptions = {
+ 	AppFile,
++	"Telegram"_cs,
+ 	"\xd0\xa2\xd0\xb5\xd0\xbb\xd0\xb5\xd0\xb3\xd1\x80\xd0\xb0\xd0\xbc"_cs,
+ };
+ 
+diff --git a/Telegram/SourceFiles/core/crash_report_window.cpp b/Telegram/SourceFiles/core/crash_report_window.cpp
+index 03e025f..5aa34e8 100644
+--- a/Telegram/SourceFiles/core/crash_report_window.cpp
++++ b/Telegram/SourceFiles/core/crash_report_window.cpp
+@@ -40,7 +40,7 @@ PreLaunchWindow::PreLaunchWindow(QString title) {
+ 	setWindowIcon(Window::CreateIcon());
+ 	setWindowFlags(Qt::Dialog | Qt::CustomizeWindowHint | Qt::WindowTitleHint | Qt::WindowCloseButtonHint);
+ 
+-	setWindowTitle(title.isEmpty() ? u"Telegram"_q : title);
++	setWindowTitle(title.isEmpty() ? u"Nullgram"_q : title);
+ 
+ 	QPalette p(palette());
+ 	p.setColor(QPalette::Window, QColor(255, 255, 255));
+diff --git a/Telegram/SourceFiles/core/version.h b/Telegram/SourceFiles/core/version.h
+index dcc42bb..4cbc4c6 100644
+--- a/Telegram/SourceFiles/core/version.h
++++ b/Telegram/SourceFiles/core/version.h
+@@ -18,10 +18,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #endif // TDESKTOP_ALLOW_CLOSED_ALPHA
+ 
+ // used in Updater.cpp and Setup.iss for Windows
+-constexpr auto AppId = "{53F49750-6209-4FBF-9CA8-7A333C87D1ED}"_cs;
+-constexpr auto AppNameOld = "Telegram Win (Unofficial)"_cs;
+-constexpr auto AppName = "Telegram Desktop"_cs;
+-constexpr auto AppFile = "Telegram"_cs;
++constexpr auto AppId = "{7E2C1A4B-3D5F-4B8E-9A61-0C9F4E2D8B17}"_cs;
++constexpr auto AppNameOld = "Nullgram (Old)"_cs;
++constexpr auto AppName = "Nullgram"_cs;
++constexpr auto AppFile = "Nullgram"_cs;
+ constexpr auto AppVersion = 7005001;
+ constexpr auto AppVersionStr = "7.5.1";
+ constexpr auto AppBetaVersion = false;
+diff --git a/Telegram/SourceFiles/platform/win/windows_app_user_model_id.cpp b/Telegram/SourceFiles/platform/win/windows_app_user_model_id.cpp
+index 3d051f4..9946cd8 100644
+--- a/Telegram/SourceFiles/platform/win/windows_app_user_model_id.cpp
++++ b/Telegram/SourceFiles/platform/win/windows_app_user_model_id.cpp
+@@ -26,9 +26,9 @@ const PROPERTYKEY pkey_AppUserModel_StartPinOption = { { 0x9F4C2855, 0x9F79, 0x4
+ const PROPERTYKEY pkey_AppUserModel_ToastActivator = { { 0x9F4C2855, 0x9F79, 0x4B39, { 0xA8, 0xD0, 0xE1, 0xD4, 0x2D, 0xE1, 0xD5, 0xF3 } }, 26 };
+ 
+ #ifdef OS_WIN_STORE
+-const WCHAR AppUserModelIdBase[] = L"Telegram.TelegramDesktop.Store";
++const WCHAR AppUserModelIdBase[] = L"Nullgram.NullgramDesktop.Store";
+ #else // OS_WIN_STORE
+-const WCHAR AppUserModelIdBase[] = L"Telegram.TelegramDesktop";
++const WCHAR AppUserModelIdBase[] = L"Nullgram.NullgramDesktop";
+ #endif // OS_WIN_STORE
+ 
+ [[nodiscard]] QString PinnedIconsPath() {
+diff --git a/Telegram/SourceFiles/window/main_window.cpp b/Telegram/SourceFiles/window/main_window.cpp
+index 194197b..9768571 100644
+--- a/Telegram/SourceFiles/window/main_window.cpp
++++ b/Telegram/SourceFiles/window/main_window.cpp
+@@ -992,7 +992,7 @@ void MainWindow::updateTitle() {
+ 	const auto key = session ? session->activeChatCurrent() : Dialogs::Key();
+ 	const auto thread = key ? key.thread() : nullptr;
+ 	if (!thread || settings.hideChatName) {
+-		const auto title = user.isEmpty() ? u"Telegram"_q : user;
++		const auto title = user.isEmpty() ? u"Nullgram"_q : user;
+ 		setDialogTitle(title + added + suffix, thread);
+ 		return;
+ 	}
+diff --git a/Telegram/SourceFiles/window/window_restore_shell.cpp b/Telegram/SourceFiles/window/window_restore_shell.cpp
+index 654a6be..020ca41 100644
+--- a/Telegram/SourceFiles/window/window_restore_shell.cpp
++++ b/Telegram/SourceFiles/window/window_restore_shell.cpp
+@@ -30,7 +30,7 @@ RestoreShell::RestoreShell(
+ 	const QString &title,
+ 	Core::WindowPosition position)
+ : _window(base::make_unique_q<Ui::RpWindow>()) {
+-	_window->setTitle(title.isEmpty() ? u"Telegram"_q : title);
++	_window->setTitle(title.isEmpty() ? u"Nullgram"_q : title);
+ 	_window->setMinimumSize(
+ 		QSize(st::windowShellMinWidth, st::windowShellMinHeight));
+ 	setupBody();
+diff --git a/Telegram/SourceFiles/window/window_saved_windows.cpp b/Telegram/SourceFiles/window/window_saved_windows.cpp
+index 9951af3..7e19cc2 100644
+--- a/Telegram/SourceFiles/window/window_saved_windows.cpp
++++ b/Telegram/SourceFiles/window/window_saved_windows.cpp
+@@ -1095,7 +1095,7 @@ QString SavedWindows::shellTitle(
+ 		? st::wrap_rtl(session->user()->name())
+ 		: QString();
+ 	return name.isEmpty()
+-		? (user.isEmpty() ? u"Telegram"_q : user)
++		? (user.isEmpty() ? u"Nullgram"_q : user)
+ 		: user.isEmpty()
+ 		? name
+ 		: (name + u" @ "_q + user);
