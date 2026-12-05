@@ -183,6 +183,15 @@ jobs:
           Remove-Item C:\hostedtoolcache\windows\Go*, C:\hostedtoolcache\windows\Ruby*, C:\hostedtoolcache\windows\PyPy*, C:\hostedtoolcache\windows\Java_* -Recurse -Force -ErrorAction SilentlyContinue
           exit 0
 
+      - name: Increase page file.
+        # Compiling Telegram Desktop in Release needs more memory than the
+        # runner's RAM; without this the compiler runs out of heap space.
+        uses: al-cheb/configure-pagefile-action@v1.4
+        with:
+          minimum-size: 16GB
+          maximum-size: 32GB
+          disk-root: "C:"
+
       - name: Check the API_HASH secret.
         env:
           API_HASH: ${{ secrets.API_HASH }}
@@ -269,7 +278,8 @@ jobs:
           -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
           if errorlevel 1 exit /b 1
 
-          cmake --build ..\out --config Release --parallel
+          rem One project at a time: each project already compiles its files in parallel (/MP).
+          cmake --build ..\out --config Release --parallel 1
 
       - name: Package.
         shell: pwsh
