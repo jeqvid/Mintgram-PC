@@ -1,0 +1,196 @@
+diff --git a/Telegram/SourceFiles/api/api_send_progress.cpp b/Telegram/SourceFiles/api/api_send_progress.cpp
+index 5bf904a..655cfc3 100644
+--- a/Telegram/SourceFiles/api/api_send_progress.cpp
++++ b/Telegram/SourceFiles/api/api_send_progress.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "api/api_send_progress.h"
++#include "mintgram/mintgram_settings.h"
+ 
+ #include "apiwrap.h"
+ #include "base/unixtime.h"
+@@ -152,6 +153,9 @@ void SendProgressManager::send(const Key &key, int progress) {
+ }
+ 
+ bool SendProgressManager::skipRequest(const Key &key) const {
++	if (Mintgram::Get().ghostNoTyping) {
++		return true;
++	}
+ 	const auto user = key.history->peer->asUser();
+ 	if (!user) {
+ 		return false;
+diff --git a/Telegram/SourceFiles/api/api_updates.cpp b/Telegram/SourceFiles/api/api_updates.cpp
+index 9b59daa..e682985 100644
+--- a/Telegram/SourceFiles/api/api_updates.cpp
++++ b/Telegram/SourceFiles/api/api_updates.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "api/api_updates.h"
++#include "mintgram/mintgram_settings.h"
+ 
+ #include "api/api_authorizations.h"
+ #include "api/api_chat_participants.h"
+@@ -1101,6 +1102,9 @@ void Updates::updateOnline(crl::time lastNonIdleTime, bool gotOtherOffline) {
+ 			Assert(updateIn >= 0);
+ 		}
+ 	}
++	if (Mintgram::Get().ghostOffline) {
++		isOnline = false;
++	}
+ 	auto ms = crl::now();
+ 	if (isOnline != _lastWasOnline
+ 		|| (isOnline && _lastSetOnline + config.onlineUpdatePeriod <= ms)
+diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
+index 62d44b1..3af2fa9 100644
+--- a/Telegram/SourceFiles/apiwrap.cpp
++++ b/Telegram/SourceFiles/apiwrap.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "apiwrap.h"
++#include "mintgram/mintgram_settings.h"
+ 
+ #include "api/api_attached_stickers.h"
+ #include "api/api_authorizations.h"
+@@ -1529,6 +1530,9 @@ void ApiWrap::markContentsRead(
+ 			markedIds.push_back(MTP_int(item->id));
+ 		}
+ 	}
++	if (Mintgram::Get().ghostNoContentRead) {
++		return;
++	}
+ 	if (!markedIds.isEmpty()) {
+ 		request(MTPmessages_ReadMessageContents(
+ 			MTP_vector<MTPint>(markedIds)
+@@ -1547,6 +1551,8 @@ void ApiWrap::markContentsRead(
+ void ApiWrap::markContentsRead(not_null<HistoryItem*> item) {
+ 	if (!item->markContentsRead(true) || !item->isRegular()) {
+ 		return;
++	} else if (Mintgram::Get().ghostNoContentRead) {
++		return;
+ 	}
+ 	const auto ids = MTP_vector<MTPint>(1, MTP_int(item->id));
+ 	if (const auto channel = item->history()->peer->asChannel()) {
+diff --git a/Telegram/SourceFiles/chat_helpers/emoji_interactions.cpp b/Telegram/SourceFiles/chat_helpers/emoji_interactions.cpp
+index b8f0bff..4e4ef36 100644
+--- a/Telegram/SourceFiles/chat_helpers/emoji_interactions.cpp
++++ b/Telegram/SourceFiles/chat_helpers/emoji_interactions.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "chat_helpers/emoji_interactions.h"
++#include "mintgram/mintgram_settings.h"
+ 
+ #include "apiwrap.h"
+ #include "base/random.h"
+@@ -317,6 +318,9 @@ void EmojiInteractions::sendAccumulatedOutgoing(
+ 	}
+ 	if (bunch.interactions.empty()) {
+ 		return;
++	} else if (Mintgram::Get().ghostNoTyping) {
++		animations.erase(from, till);
++		return;
+ 	}
+ 	const auto peer = item->history()->peer;
+ 	const auto emoji = from->emoji;
+@@ -471,6 +475,9 @@ void EmojiInteractions::setWaitingForDownload(bool waiting) {
+ }
+ 
+ void EmojiInteractions::playStarted(not_null<PeerData*> peer, QString emoji) {
++	if (Mintgram::Get().ghostNoTyping) {
++		return;
++	}
+ 	auto &map = _playStarted[peer];
+ 	const auto i = map.find(emoji);
+ 	const auto now = crl::now();
+diff --git a/Telegram/SourceFiles/data/data_histories.cpp b/Telegram/SourceFiles/data/data_histories.cpp
+index fd10460..04e32b2 100644
+--- a/Telegram/SourceFiles/data/data_histories.cpp
++++ b/Telegram/SourceFiles/data/data_histories.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "data/data_histories.h"
++#include "mintgram/mintgram_settings.h"
+ 
+ #include "api/api_text_entities.h"
+ #include "apiwrap.h"
+@@ -779,6 +780,22 @@ void Histories::sendReadRequest(not_null<History*> history, State &state) {
+ 			sendReadRequests();
+ 			finish();
+ 		};
++		if (Mintgram::Get().ghostNoReadReceipts) {
++			// Ghost Mode: read locally, don't tell the server, and don't
++			// ask the server for the unread count, which would undo it.
++			crl::on_main(&session(), [=] {
++				if (const auto state = lookup(history)) {
++					if (state->sentReadTill == tillId) {
++						state->sentReadDone = true;
++						state->sentReadTill = 0;
++					}
++				}
++				history->validateMonoAndForumUnread(tillId);
++				sendReadRequests();
++				finish();
++			});
++			return mtpRequestId(0);
++		}
+ 		if (const auto channel = history->peer->asChannel()) {
+ 			return session().api().request(MTPchannels_ReadHistory(
+ 				channel->inputChannel(),
+diff --git a/Telegram/SourceFiles/data/data_replies_list.cpp b/Telegram/SourceFiles/data/data_replies_list.cpp
+index 4da4d10..e34c778 100644
+--- a/Telegram/SourceFiles/data/data_replies_list.cpp
++++ b/Telegram/SourceFiles/data/data_replies_list.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "data/data_replies_list.h"
++#include "mintgram/mintgram_settings.h"
+ 
+ #include "apiwrap.h"
+ #include "core/application.h"
+@@ -971,6 +972,9 @@ void RepliesList::sendReadTillRequest() {
+ 	const auto api = &_history->session().api();
+ 	api->request(base::take(_readRequestId)).cancel();
+ 
++	if (Mintgram::Get().ghostNoReadReceipts) {
++		return;
++	}
+ 	_readRequestId = api->request(MTPmessages_ReadDiscussion(
+ 		_history->peer->input(),
+ 		MTP_int(_rootId),
+diff --git a/Telegram/SourceFiles/data/data_stories.cpp b/Telegram/SourceFiles/data/data_stories.cpp
+index 8231c64..b88a069 100644
+--- a/Telegram/SourceFiles/data/data_stories.cpp
++++ b/Telegram/SourceFiles/data/data_stories.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "data/data_stories.h"
++#include "mintgram/mintgram_settings.h"
+ 
+ #include "apiwrap.h"
+ #include "base/const_string.h"
+@@ -1440,6 +1441,9 @@ void Stories::toggleHidden(
+ void Stories::sendMarkAsReadRequest(
+ 		not_null<PeerData*> peer,
+ 		StoryId tillId) {
++	if (Mintgram::Get().ghostNoStoryViews) {
++		return;
++	}
+ 	const auto peerId = peer->id;
+ 	_markReadRequests.emplace(peerId);
+ 	const auto finish = [=] {
+@@ -1486,6 +1490,9 @@ void Stories::sendMarkAsReadRequests() {
+ void Stories::sendIncrementViewsRequests() {
+ 	if (_incrementViewsPending.empty()) {
+ 		return;
++	} else if (Mintgram::Get().ghostNoStoryViews) {
++		_incrementViewsPending.clear();
++		return;
+ 	}
+ 	struct Prepared {
+ 		PeerId peer = 0;

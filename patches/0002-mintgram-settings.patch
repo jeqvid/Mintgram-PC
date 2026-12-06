@@ -1,0 +1,496 @@
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 10ccf6c..5768dc7 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2171,6 +2171,8 @@ PRIVATE
+     settings/settings_builder.cpp
+     settings/settings_builder.h
+     settings/sections/settings_notifications.cpp
++    settings/sections/settings_mintgram.cpp
++    settings/sections/settings_mintgram.h
+     settings/sections/settings_notifications.h
+     settings/sections/settings_privacy_security.cpp
+     settings/sections/settings_privacy_security.h
+@@ -2873,6 +2875,8 @@ PRIVATE
+     mainwidget.cpp
+     mainwidget.h
+     mainwindow.cpp
++    mintgram/mintgram_settings.cpp
++    mintgram/mintgram_settings.h
+     mainwindow.h
+     settings.cpp
+     settings.h
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 259c3d8..b1a85e0 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -896,6 +896,21 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_settings_channel_removed" = "Personal channel removed.";
+ "lng_settings_peer_to_peer_about" = "Disabling peer-to-peer will relay all calls through Telegram servers to avoid revealing your IP address, but may decrease audio and video quality.";
+ "lng_settings_advanced" = "Advanced";
++"lng_settings_mintgram" = "Mintgram Settings";
++"lng_mintgram_ghost_title" = "Ghost Mode";
++"lng_mintgram_ghost_read" = "Don't send read receipts";
++"lng_mintgram_ghost_typing" = "Don't send typing and activity";
++"lng_mintgram_ghost_offline" = "Stay offline";
++"lng_mintgram_ghost_stories" = "Don't mark stories as viewed";
++"lng_mintgram_ghost_contents" = "Don't mark voice, video and view-once as opened";
++"lng_mintgram_ghost_about" = "Messages and stories still look read to you, but others don't see it. Sending a message makes you appear online.";
++"lng_mintgram_messages_title" = "Messages";
++"lng_mintgram_keep_deleted" = "Keep deleted messages";
++"lng_mintgram_hide_sponsored" = "Hide sponsored messages";
++"lng_mintgram_keep_deleted_about" = "Messages that others delete stay in the chat, marked as deleted, until you close Mintgram.";
++"lng_mintgram_chats_title" = "Chats";
++"lng_mintgram_reveal_spoilers" = "Reveal spoilers";
++"lng_mintgram_deleted" = "deleted";
+ "lng_settings_stickers_emoji" = "Stickers and emoji";
+ "lng_settings_messages" = "Messages";
+ "lng_settings_themes" = "Themes";
+diff --git a/Telegram/SourceFiles/mintgram/mintgram_settings.cpp b/Telegram/SourceFiles/mintgram/mintgram_settings.cpp
+new file mode 100644
+index 0000000..0fd78db
+--- /dev/null
++++ b/Telegram/SourceFiles/mintgram/mintgram_settings.cpp
+@@ -0,0 +1,144 @@
++/*
++This file is part of Mintgram, a Telegram Desktop based client.
++
++For license and copyright information please follow this link:
++https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
++*/
++#include "mintgram/mintgram_settings.h"
++
++#include "data/data_session.h"
++#include "history/history.h"
++#include "history/history_item.h"
++#include "main/main_session.h"
++#include "settings.h"
++
++#include <QtCore/QDir>
++#include <QtCore/QFile>
++#include <QtCore/QJsonDocument>
++#include <QtCore/QJsonObject>
++
++namespace Mintgram {
++namespace {
++
++struct Field {
++	const char *key;
++	bool Settings::*member;
++};
++
++constexpr Field kFields[] = {
++	{ "ghostNoReadReceipts", &Settings::ghostNoReadReceipts },
++	{ "ghostNoTyping", &Settings::ghostNoTyping },
++	{ "ghostOffline", &Settings::ghostOffline },
++	{ "ghostNoStoryViews", &Settings::ghostNoStoryViews },
++	{ "ghostNoContentRead", &Settings::ghostNoContentRead },
++	{ "keepDeletedMessages", &Settings::keepDeletedMessages },
++	{ "hideSponsored", &Settings::hideSponsored },
++	{ "revealSpoilers", &Settings::revealSpoilers },
++};
++
++struct State {
++	Settings settings;
++	bool loaded = false;
++	rpl::event_stream<> changes;
++	base::flat_set<std::pair<uint64, FullMsgId>> keptDeleted;
++};
++
++State &Current() {
++	static auto result = State();
++	return result;
++}
++
++[[nodiscard]] QString SettingsPath() {
++	return cWorkingDir() + u"tdata/mintgram.json"_q;
++}
++
++void Load(State &state) {
++	state.loaded = true;
++	auto file = QFile(SettingsPath());
++	if (!file.open(QIODevice::ReadOnly)) {
++		return;
++	}
++	const auto document = QJsonDocument::fromJson(file.readAll());
++	if (!document.isObject()) {
++		return;
++	}
++	const auto object = document.object();
++	for (const auto &field : kFields) {
++		const auto value = object.value(QString::fromLatin1(field.key));
++		if (value.isBool()) {
++			state.settings.*(field.member) = value.toBool();
++		}
++	}
++}
++
++void Save(const Settings &settings) {
++	auto object = QJsonObject();
++	for (const auto &field : kFields) {
++		object.insert(
++			QString::fromLatin1(field.key),
++			settings.*(field.member));
++	}
++	const auto path = SettingsPath();
++	QDir().mkpath(QFileInfo(path).absolutePath());
++	auto file = QFile(path);
++	if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
++		file.write(QJsonDocument(object).toJson(QJsonDocument::Indented));
++	}
++}
++
++} // namespace
++
++const Settings &Get() {
++	auto &state = Current();
++	if (!state.loaded) {
++		Load(state);
++	}
++	return state.settings;
++}
++
++void Update(Fn<void(Settings&)> change) {
++	auto &state = Current();
++	if (!state.loaded) {
++		Load(state);
++	}
++	change(state.settings);
++	Save(state.settings);
++	state.changes.fire({});
++}
++
++rpl::producer<> Changes() {
++	return Current().changes.events();
++}
++
++QVector<MTPint> KeepDeletedMessages(
++		not_null<Main::Session*> session,
++		PeerId channelPeerId,
++		const QVector<MTPint> &ids) {
++	if (!Get().keepDeletedMessages) {
++		return ids;
++	}
++	auto &state = Current();
++	auto rest = QVector<MTPint>();
++	const auto owner = &session->data();
++	for (const auto &id : ids) {
++		const auto item = channelPeerId
++			? owner->message(channelPeerId, id.v)
++			: owner->nonChannelMessage(id.v);
++		if (!item || !item->isRegular()) {
++			rest.push_back(id);
++			continue;
++		}
++		state.keptDeleted.emplace(session->uniqueId(), item->fullId());
++		owner->requestItemViewRefresh(item);
++	}
++	return rest;
++}
++
++bool IsKeptDeleted(not_null<const HistoryItem*> item) {
++	const auto &kept = Current().keptDeleted;
++	return !kept.empty() && kept.contains(std::make_pair(
++		item->history()->session().uniqueId(),
++		item->fullId()));
++}
++
++} // namespace Mintgram
+diff --git a/Telegram/SourceFiles/mintgram/mintgram_settings.h b/Telegram/SourceFiles/mintgram/mintgram_settings.h
+new file mode 100644
+index 0000000..e101593
+--- /dev/null
++++ b/Telegram/SourceFiles/mintgram/mintgram_settings.h
+@@ -0,0 +1,53 @@
++/*
++This file is part of Mintgram, a Telegram Desktop based client.
++
++For license and copyright information please follow this link:
++https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
++*/
++#pragma once
++
++class HistoryItem;
++
++namespace Main {
++class Session;
++} // namespace Main
++
++namespace Mintgram {
++
++struct Settings {
++	// Ghost Mode.
++	bool ghostNoReadReceipts = false;
++	bool ghostNoTyping = false;
++	bool ghostOffline = false;
++	bool ghostNoStoryViews = false;
++	bool ghostNoContentRead = false;
++
++	// Messages.
++	bool keepDeletedMessages = false;
++	bool hideSponsored = false;
++
++	// Chats.
++	bool revealSpoilers = false;
++};
++
++// Settings are loaded from tdata/mintgram.json on first use.
++[[nodiscard]] const Settings &Get();
++
++// Applies the change, saves to disk and notifies Changes().
++void Update(Fn<void(Settings&)> change);
++
++[[nodiscard]] rpl::producer<> Changes();
++
++// Anti-Delete.
++// Keeps the loaded messages among ids instead of deleting them and marks
++// them as deleted. Returns the ids that should still be deleted normally
++// (Anti-Delete is off, or the message isn't loaded so there is nothing
++// to keep). For non-channel messages pass channelPeerId = 0.
++[[nodiscard]] QVector<MTPint> KeepDeletedMessages(
++	not_null<Main::Session*> session,
++	PeerId channelPeerId,
++	const QVector<MTPint> &ids);
++
++[[nodiscard]] bool IsKeptDeleted(not_null<const HistoryItem*> item);
++
++} // namespace Mintgram
+diff --git a/Telegram/SourceFiles/settings/sections/settings_main.cpp b/Telegram/SourceFiles/settings/sections/settings_main.cpp
+index 3485bb0..d1d1972 100644
+--- a/Telegram/SourceFiles/settings/sections/settings_main.cpp
++++ b/Telegram/SourceFiles/settings/sections/settings_main.cpp
+@@ -53,6 +53,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/sections/settings_folders.h"
+ #include "settings/sections/settings_information.h"
+ #include "settings/sections/settings_notifications.h"
++#include "settings/sections/settings_mintgram.h"
+ #include "settings/sections/settings_premium.h"
+ #include "settings/sections/settings_privacy_security.h"
+ #include "settings/settings_builder.h"
+@@ -376,6 +377,13 @@ void BuildSectionButtons(SectionBuilder &builder) {
+ 		});
+ 	}
+ 
++	builder.addSectionButton({
++		.title = tr::lng_settings_mintgram(),
++		.targetSection = MintgramId(),
++		.icon = { &st::menuIconSettings },
++		.keywords = { u"mintgram"_q, u"ghost"_q, u"client"_q },
++	});
++
+ 	builder.addSectionButton({
+ 		.title = tr::lng_settings_section_notify(),
+ 		.targetSection = NotificationsId(),
+diff --git a/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp b/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp
+new file mode 100644
+index 0000000..39cbd3f
+--- /dev/null
++++ b/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp
+@@ -0,0 +1,186 @@
++/*
++This file is part of Mintgram, a Telegram Desktop based client.
++
++For license and copyright information please follow this link:
++https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
++*/
++#include "settings/sections/settings_mintgram.h"
++
++#include "lang/lang_keys.h"
++#include "mintgram/mintgram_settings.h"
++#include "settings/sections/settings_main.h"
++#include "settings/settings_builder.h"
++#include "settings/settings_common_session.h"
++#include "ui/widgets/buttons.h"
++#include "ui/wrap/vertical_layout.h"
++#include "ui/ui_utility.h"
++#include "styles/style_menu_icons.h"
++#include "styles/style_settings.h"
++
++namespace Settings {
++namespace {
++
++using namespace Builder;
++
++class MintgramSection : public Section<MintgramSection> {
++public:
++	MintgramSection(
++		QWidget *parent,
++		not_null<Window::SessionController*> controller);
++
++	[[nodiscard]] rpl::producer<QString> title() override;
++
++private:
++	void setupContent();
++
++};
++
++void AddToggle(
++		SectionBuilder &builder,
++		const QString &id,
++		rpl::producer<QString> title,
++		bool Mintgram::Settings::*field,
++		QStringList keywords) {
++	const auto button = builder.addButton({
++		.id = id,
++		.title = std::move(title),
++		.st = &st::settingsButtonNoIcon,
++		.toggled = rpl::single(Mintgram::Get().*field),
++		.keywords = std::move(keywords),
++	});
++	if (!button) {
++		return;
++	}
++	button->toggledValue(
++	) | rpl::filter([=](bool checked) {
++		return (checked != Mintgram::Get().*field);
++	}) | rpl::on_next([=](bool checked) {
++		Mintgram::Update([&](Mintgram::Settings &settings) {
++			settings.*field = checked;
++		});
++	}, button->lifetime());
++}
++
++void BuildGhostMode(SectionBuilder &builder) {
++	builder.addSubsectionTitle({
++		.id = u"mintgram/ghost"_q,
++		.title = tr::lng_mintgram_ghost_title(),
++		.keywords = { u"ghost"_q, u"privacy"_q },
++	});
++	AddToggle(
++		builder,
++		u"mintgram/ghost/read"_q,
++		tr::lng_mintgram_ghost_read(),
++		&Mintgram::Settings::ghostNoReadReceipts,
++		{ u"ghost"_q, u"read"_q, u"receipts"_q, u"seen"_q });
++	AddToggle(
++		builder,
++		u"mintgram/ghost/typing"_q,
++		tr::lng_mintgram_ghost_typing(),
++		&Mintgram::Settings::ghostNoTyping,
++		{ u"ghost"_q, u"typing"_q, u"recording"_q, u"activity"_q });
++	AddToggle(
++		builder,
++		u"mintgram/ghost/offline"_q,
++		tr::lng_mintgram_ghost_offline(),
++		&Mintgram::Settings::ghostOffline,
++		{ u"ghost"_q, u"online"_q, u"offline"_q, u"last seen"_q });
++	AddToggle(
++		builder,
++		u"mintgram/ghost/stories"_q,
++		tr::lng_mintgram_ghost_stories(),
++		&Mintgram::Settings::ghostNoStoryViews,
++		{ u"ghost"_q, u"stories"_q, u"views"_q });
++	AddToggle(
++		builder,
++		u"mintgram/ghost/contents"_q,
++		tr::lng_mintgram_ghost_contents(),
++		&Mintgram::Settings::ghostNoContentRead,
++		{ u"ghost"_q, u"voice"_q, u"video"_q, u"listened"_q, u"view once"_q });
++	builder.addSkip();
++	builder.addDividerText(tr::lng_mintgram_ghost_about());
++	builder.addSkip();
++}
++
++void BuildMessages(SectionBuilder &builder) {
++	builder.addSubsectionTitle({
++		.id = u"mintgram/messages"_q,
++		.title = tr::lng_mintgram_messages_title(),
++		.keywords = { u"messages"_q },
++	});
++	AddToggle(
++		builder,
++		u"mintgram/messages/deleted"_q,
++		tr::lng_mintgram_keep_deleted(),
++		&Mintgram::Settings::keepDeletedMessages,
++		{ u"anti-delete"_q, u"deleted"_q, u"keep"_q });
++	AddToggle(
++		builder,
++		u"mintgram/messages/sponsored"_q,
++		tr::lng_mintgram_hide_sponsored(),
++		&Mintgram::Settings::hideSponsored,
++		{ u"ads"_q, u"sponsored"_q, u"advertising"_q });
++	builder.addSkip();
++	builder.addDividerText(tr::lng_mintgram_keep_deleted_about());
++	builder.addSkip();
++}
++
++void BuildChats(SectionBuilder &builder) {
++	builder.addSubsectionTitle({
++		.id = u"mintgram/chats"_q,
++		.title = tr::lng_mintgram_chats_title(),
++		.keywords = { u"chats"_q },
++	});
++	AddToggle(
++		builder,
++		u"mintgram/chats/spoilers"_q,
++		tr::lng_mintgram_reveal_spoilers(),
++		&Mintgram::Settings::revealSpoilers,
++		{ u"spoilers"_q, u"reveal"_q, u"hidden"_q });
++	builder.addSkip();
++}
++
++void BuildMintgramSectionContent(SectionBuilder &builder) {
++	builder.addSkip();
++	BuildGhostMode(builder);
++	BuildMessages(builder);
++	BuildChats(builder);
++}
++
++const auto kMeta = BuildHelper({
++	.id = MintgramSection::Id(),
++	.parentId = MainId(),
++	.title = &tr::lng_settings_mintgram,
++	.icon = &st::menuIconSettings,
++}, [](SectionBuilder &builder) {
++	BuildMintgramSectionContent(builder);
++});
++
++const SectionBuildMethod kMintgramSection = kMeta.build;
++
++MintgramSection::MintgramSection(
++	QWidget *parent,
++	not_null<Window::SessionController*> controller)
++: Section(parent, controller) {
++	setupContent();
++}
++
++rpl::producer<QString> MintgramSection::title() {
++	return tr::lng_settings_mintgram();
++}
++
++void MintgramSection::setupContent() {
++	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
++
++	build(content, kMintgramSection);
++
++	Ui::ResizeFitChild(this, content);
++}
++
++} // namespace
++
++Type MintgramId() {
++	return MintgramSection::Id();
++}
++
++} // namespace Settings
+diff --git a/Telegram/SourceFiles/settings/sections/settings_mintgram.h b/Telegram/SourceFiles/settings/sections/settings_mintgram.h
+new file mode 100644
+index 0000000..83bc27e
+--- /dev/null
++++ b/Telegram/SourceFiles/settings/sections/settings_mintgram.h
+@@ -0,0 +1,15 @@
++/*
++This file is part of Mintgram, a Telegram Desktop based client.
++
++For license and copyright information please follow this link:
++https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
++*/
++#pragma once
++
++#include "settings/settings_type.h"
++
++namespace Settings {
++
++[[nodiscard]] Type MintgramId();
++
++} // namespace Settings

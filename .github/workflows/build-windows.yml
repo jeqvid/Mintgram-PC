@@ -1,14 +1,14 @@
-name: Build Nullgram (Windows)
+name: Build Mintgram (Windows)
 
-# Builds Nullgram for Windows x64 in two stages:
+# Builds Mintgram for Windows x64 in two stages:
 #  1. "Libraries" compiles Qt, FFmpeg, WebRTC and the rest of Telegram
 #     Desktop's dependencies and caches them. The first run takes hours;
 #     later runs reuse the cache and finish this stage in a minute. If it
 #     runs out of time, its progress is saved: use "Re-run failed jobs"
 #     and it carries on where it stopped.
-#  2. "Nullgram" downloads Telegram Desktop at the version in
+#  2. "Mintgram" downloads Telegram Desktop at the version in
 #     TDESKTOP_VERSION, applies patches/*.patch and branding/icon.png,
-#     and builds Nullgram.exe. Download it from the run's Artifacts.
+#     and builds Mintgram.exe. Download it from the run's Artifacts.
 
 on:
   push:
@@ -56,14 +56,14 @@ jobs:
           echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
           echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
 
-      - name: Clone Nullgram.
+      - name: Clone Mintgram.
         uses: actions/checkout@v7
         with:
-          path: nullgram
+          path: mintgram
 
       - name: Read Telegram Desktop version.
         shell: bash
-        run: echo "TDESKTOP_VERSION=$(tr -d ' \r\n' < nullgram/TDESKTOP_VERSION)" >> $GITHUB_ENV
+        run: echo "TDESKTOP_VERSION=$(tr -d ' \r\n' < mintgram/TDESKTOP_VERSION)" >> $GITHUB_ENV
 
       - name: Clone Telegram Desktop.
         uses: actions/checkout@v7
@@ -90,8 +90,8 @@ jobs:
           echo "CACHE_KEY=$KEY" >> $GITHUB_ENV
           echo "cache_key=$KEY" >> $GITHUB_OUTPUT
 
-          git config --global user.email "build@nullgram.local"
-          git config --global user.name "Nullgram Build"
+          git config --global user.email "build@mintgram.local"
+          git config --global user.name "Mintgram Build"
 
       - name: Check for finished libraries.
         id: done
@@ -133,7 +133,7 @@ jobs:
         timeout-minutes: 320
         run: |
           set CARGO_INCREMENTAL=0
-          rem dump_syms needs ATL, which the runner lacks, and Nullgram ships no crash symbols.
+          rem dump_syms needs ATL, which the runner lacks, and Mintgram ships no crash symbols.
           set SKIP_DUMPSYMS=1
           %TBUILD%\%TD_DIR_NAME%\Telegram\build\prepare\win.bat silent
 
@@ -160,8 +160,8 @@ jobs:
             ${{ env.LibrariesPath }}
           key: ${{ env.CACHE_KEY }}-partial-${{ github.run_id }}-${{ github.run_attempt }}
 
-  nullgram:
-    name: Nullgram
+  mintgram:
+    name: Mintgram
     needs: libraries
     runs-on: windows-latest
     timeout-minutes: 360
@@ -209,14 +209,14 @@ jobs:
           echo TBUILD=%GITHUB_WORKSPACE%\TBuild>>%GITHUB_ENV%
           echo LibrariesPath=%GITHUB_WORKSPACE%\TBuild\Libraries\win64>>%GITHUB_ENV%
 
-      - name: Clone Nullgram.
+      - name: Clone Mintgram.
         uses: actions/checkout@v7
         with:
-          path: nullgram
+          path: mintgram
 
       - name: Read Telegram Desktop version.
         shell: bash
-        run: echo "TDESKTOP_VERSION=$(tr -d ' \r\n' < nullgram/TDESKTOP_VERSION)" >> $GITHUB_ENV
+        run: echo "TDESKTOP_VERSION=$(tr -d ' \r\n' < mintgram/TDESKTOP_VERSION)" >> $GITHUB_ENV
 
       - name: Clone Telegram Desktop.
         uses: actions/checkout@v7
@@ -226,20 +226,20 @@ jobs:
           submodules: recursive
           path: ${{ env.TBUILD }}\${{ env.TD_DIR_NAME }}
 
-      - name: Apply Nullgram patches.
+      - name: Apply Mintgram patches.
         shell: bash
         run: |
           cd "$TBUILD/$TD_DIR_NAME"
-          for patch in "$GITHUB_WORKSPACE"/nullgram/patches/*.patch; do
+          for patch in "$GITHUB_WORKSPACE"/mintgram/patches/*.patch; do
             echo "Applying $(basename "$patch")"
             git apply --whitespace=nowarn "$patch"
           done
 
-      - name: Apply Nullgram icon.
+      - name: Apply Mintgram icon.
         shell: pwsh
         run: |
           python -m pip install --quiet pillow
-          python nullgram\scripts\apply_icon.py "$env:TBUILD\$env:TD_DIR_NAME" nullgram\branding\icon.png
+          python mintgram\scripts\apply_icon.py "$env:TBUILD\$env:TD_DIR_NAME" mintgram\branding\icon.png
 
       - name: First set up.
         shell: bash
@@ -265,7 +265,7 @@ jobs:
           key: ${{ env.CACHE_KEY }}-done
           fail-on-cache-miss: true
 
-      - name: Build Nullgram.
+      - name: Build Mintgram.
         env:
           API_HASH: ${{ secrets.API_HASH }}
         run: |
@@ -292,18 +292,18 @@ jobs:
         shell: pwsh
         run: |
           $out = "$env:TBUILD\$env:TD_DIR_NAME\out\Release"
-          $dest = "artifact\Nullgram"
+          $dest = "artifact\Mintgram"
           New-Item -ItemType Directory -Force $dest | Out-Null
           Get-ChildItem $out -File | Where-Object {
             ($_.Extension -in '.exe', '.dll') -and ($_.Name -notin 'Updater.exe', 'Packer.exe')
           } | Copy-Item -Destination $dest
           if (Test-Path "$out\modules") { Copy-Item "$out\modules" $dest -Recurse }
-          if (-not (Test-Path "$dest\Nullgram.exe")) { throw "Nullgram.exe was not built" }
+          if (-not (Test-Path "$dest\Mintgram.exe")) { throw "Mintgram.exe was not built" }
           Get-ChildItem $dest -Recurse | Select-Object FullName, Length
 
-      - name: Upload Nullgram.
+      - name: Upload Mintgram.
         uses: actions/upload-artifact@v7
         with:
-          name: Nullgram-windows-x64
-          path: artifact\Nullgram\
+          name: Mintgram-windows-x64
+          path: artifact\Mintgram\
           retention-days: 30

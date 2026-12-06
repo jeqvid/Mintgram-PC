@@ -1,34 +1,42 @@
-# Nullgram PC
+# Mintgram for Windows
 
-Nullgram for Windows: a custom Telegram client based on [Telegram Desktop](https://github.com/telegramdesktop/tdesktop).
+Mintgram for Windows: a custom Telegram client based on [Telegram Desktop](https://github.com/telegramdesktop/tdesktop), with Ghostgram-style privacy features. It's the PC version of the Mintgram iPhone app.
 
-This repo doesn't hold a full copy of Telegram Desktop. It holds the Nullgram changes as patches, and the build downloads Telegram Desktop and applies them.
+This repo doesn't hold a full copy of Telegram Desktop. It holds Mintgram's changes as patches, and the build downloads Telegram Desktop and applies them.
 
 ## Layout
 
 | Path | What it is |
 |---|---|
-| `TDESKTOP_VERSION` | The Telegram Desktop release Nullgram is built on (a tag such as `v7.5.1`). |
-| `patches/` | Nullgram's changes, applied in order. |
-| `branding/icon.png` | The app icon (see `branding/README.md`). |
+| `TDESKTOP_VERSION` | The Telegram Desktop release Mintgram is built on (a tag such as `v7.5.1`). |
+| `patches/` | Mintgram's changes, applied in order. |
+| `branding/icon.png` | The app icon: a green $ on black. |
 | `scripts/apply_icon.py` | Turns `icon.png` into every icon size Windows uses. |
 | `.github/workflows/build-windows.yml` | The Windows build. |
 
 ## What the patches change
 
-- **0001 branding**: the app is called Nullgram (window title, tray, notifications, and the Task Manager name); the process is `Nullgram.exe`; it keeps its own data folder (`%APPDATA%\Nullgram`, or `tdata` next to the exe) and its own taskbar group and autostart entry, so it runs alongside official Telegram without clashing.
-- **0002 settings section**: a **Nullgram Settings** row at the top of Settings, which opens an empty section for future client options.
+1. **Branding**: the app is called Mintgram everywhere (window title, tray, About, welcome screen, notifications, Task Manager), and the program is `Mintgram.exe`. It keeps its own data folder (`tdata` next to the exe, or `%APPDATA%\Mintgram`), taskbar group and autostart entry, so it runs alongside official Telegram.
+2. **Mintgram Settings**: a row at the top of Settings. Choices are saved in `tdata/mintgram.json`.
+3. **Ghost Mode**, each part a separate switch:
+   - Don't send read receipts. Chats are still marked read for you, but not for the sender.
+   - Don't send typing and other activity (recording, uploading, choosing a sticker, emoji interactions).
+   - Stay offline.
+   - Don't mark stories as viewed.
+   - Don't mark voice messages, video messages and view-once media as opened.
+4. **Anti-Delete**: messages that others delete stay in the chat with a "deleted" label until you close Mintgram.
+5. **Chats**: hide sponsored messages, and reveal text spoilers automatically.
 
-The build also turns off auto-update, since that would replace Nullgram with official Telegram, and turns off crash reports to Telegram.
+The build also turns off auto-update, since that would replace Mintgram with official Telegram, and turns off crash reports to Telegram.
 
 ## Building
 
-Every push to `main` starts a build, or you can start one from **Actions → Build Nullgram (Windows) → Run workflow**. When it finishes, download **Nullgram-windows-x64** from the run's **Artifacts** section, unzip it, and run `Nullgram.exe`.
+Every push to `main` starts a build, or you can start one from **Actions → Build Mintgram (Windows) → Run workflow**. When it finishes, download **Mintgram-windows-x64** from the run's **Artifacts** section, unzip it, and run `Mintgram.exe`.
 
 The build needs a repository secret called `API_HASH`, set to the api_hash from my.telegram.org. The api_id is set in the workflow file.
 
-**The first build is slow.** The *Libraries* job compiles all of Telegram Desktop's dependencies, which can take most of GitHub's 6-hour job limit. If it runs out of time, its progress is saved, so open the run and click **Re-run failed jobs** to pick up where it stopped. After the libraries are cached once, builds only compile Nullgram itself.
+The *Libraries* job compiles Telegram Desktop's dependencies once and caches them. If a library build runs out of time, its progress is saved, so open the run and click **Re-run failed jobs** to continue. With the cache in place, a build takes about 3 hours.
 
 ## License
 
-Telegram Desktop is licensed under GPLv3 with an OpenSSL exception, and so is Nullgram. See the [Telegram Desktop LEGAL file](https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL).
+Telegram Desktop is licensed under GPLv3 with an OpenSSL exception, and so is Mintgram. See the [Telegram Desktop LEGAL file](https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL). The feature ideas come from [Ghostgram](https://github.com/ichmagmaus111/ghostgram) (GPL-2.0, iOS); no Ghostgram code is used here.
