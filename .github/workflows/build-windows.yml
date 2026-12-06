@@ -188,8 +188,8 @@ jobs:
         # runner's RAM; without this the compiler runs out of heap space.
         uses: al-cheb/configure-pagefile-action@v1.4
         with:
-          minimum-size: 16GB
-          maximum-size: 32GB
+          minimum-size: 12GB
+          maximum-size: 16GB
           disk-root: "C:"
 
       - name: Check the API_HASH secret.
@@ -275,11 +275,18 @@ jobs:
           -D TDESKTOP_API_ID=%API_ID% ^
           -D TDESKTOP_API_HASH=%API_HASH% ^
           -D DESKTOP_APP_DISABLE_AUTOUPDATE=ON ^
-          -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON
+          -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON ^
+          -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=
           if errorlevel 1 exit /b 1
+
+          rem No debug info: it fills the runner's disk and the app doesn't need it.
+          fsutil volume diskfree C:
 
           rem One project at a time: each project already compiles its files in parallel (/MP).
           cmake --build ..\out --config Release --parallel 1
+          set BUILD_RESULT=%errorlevel%
+          fsutil volume diskfree C:
+          exit /b %BUILD_RESULT%
 
       - name: Package.
         shell: pwsh
