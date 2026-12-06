@@ -183,14 +183,32 @@ jobs:
           Remove-Item C:\hostedtoolcache\windows\Go*, C:\hostedtoolcache\windows\Ruby*, C:\hostedtoolcache\windows\PyPy*, C:\hostedtoolcache\windows\Java_* -Recurse -Force -ErrorAction SilentlyContinue
           exit 0
 
+      - name: Choose a drive for the page file.
+        # The build fills most of C:, which stops the page file growing.
+        # Use the runner's second drive when it has room.
+        shell: pwsh
+        run: |
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB,1)}}, @{n='UsedGB';e={[math]::Round($_.Used/1GB,1)}}
+          Get-CimInstance Win32_ComputerSystem | ForEach-Object { "RAM: {0:N1} GB" -f ($_.TotalPhysicalMemory / 1GB) }
+          $d = Get-PSDrive D -PSProvider FileSystem -ErrorAction SilentlyContinue
+          if ($d -and $d.Free -gt 40GB) {
+            "PAGEFILE_DISK=D:" >> $env:GITHUB_ENV
+            "PAGEFILE_MAX=32GB" >> $env:GITHUB_ENV
+            "Page file goes on D:"
+          } else {
+            "PAGEFILE_DISK=C:" >> $env:GITHUB_ENV
+            "PAGEFILE_MAX=16GB" >> $env:GITHUB_ENV
+            "Page file stays on C:"
+          }
+
       - name: Increase page file.
         # Compiling Telegram Desktop in Release needs more memory than the
         # runner's RAM; without this the compiler runs out of heap space.
         uses: al-cheb/configure-pagefile-action@v1.4
         with:
           minimum-size: 12GB
-          maximum-size: 16GB
-          disk-root: "C:"
+          maximum-size: ${{ env.PAGEFILE_MAX }}
+          disk-root: ${{ env.PAGEFILE_DISK }}
 
       - name: Check the API_HASH secret.
         env:
@@ -282,10 +300,10 @@ jobs:
           rem No debug info: it fills the runner's disk and the app doesn't need it.
           fsutil volume diskfree C:
 
-          rem One project at a time, and at most 3 files at once inside it
-          rem (_CL_ is appended after the project's /MP): 4 at once can run
-          rem the runner out of memory.
-          set _CL_=/MP3
+          rem One project at a time, and at most 2 files at once inside it
+          rem (_CL_ is appended after the project's /MP): 3 or 4 at once can
+          rem run the runner out of memory.
+          set _CL_=/MP2
           cmake --build ..\out --config Release --parallel 1
           set BUILD_RESULT=%errorlevel%
           fsutil volume diskfree C:
