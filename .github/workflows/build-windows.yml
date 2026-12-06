@@ -282,7 +282,10 @@ jobs:
           rem No debug info: it fills the runner's disk and the app doesn't need it.
           fsutil volume diskfree C:
 
-          rem One project at a time: each project already compiles its files in parallel (/MP).
+          rem One project at a time, and at most 3 files at once inside it
+          rem (_CL_ is appended after the project's /MP): 4 at once can run
+          rem the runner out of memory.
+          set _CL_=/MP3
           cmake --build ..\out --config Release --parallel 1
           set BUILD_RESULT=%errorlevel%
           fsutil volume diskfree C:
