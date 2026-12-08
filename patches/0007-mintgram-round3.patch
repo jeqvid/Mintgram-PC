@@ -1,0 +1,319 @@
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 6ab7a5f..ee18305 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -442,11 +442,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ "lng_code_ph" = "Code";
+ "lng_code_desc" = "We've sent an activation code to your phone.\nPlease enter it below.";
+-"lng_code_from_telegram" = "A code was sent **via Telegram** to your other\ndevices, if you have any connected.";
++"lng_code_from_telegram" = "A code was sent **via Mintgram** to your other\ndevices, if you have any connected.";
+ "lng_code_no_telegram" = "Send code via SMS";
+-"lng_code_call" = "Telegram will call you in {minutes}:{seconds}";
+-"lng_code_calling" = "Requesting a call from Telegram...";
+-"lng_code_called" = "Telegram dialed your number";
++"lng_code_call" = "Mintgram will call you in {minutes}:{seconds}";
++"lng_code_calling" = "Requesting a call from Mintgram...";
++"lng_code_called" = "Mintgram dialed your number";
+ 
+ "lng_bad_phone" = "Invalid phone number. Please try again.";
+ "lng_bad_code" = "You have entered an invalid code.";
+@@ -857,7 +857,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_settings_privacy_premium_link" = "Telegram Premium";
+ "lng_settings_passcode_disable" = "Disable passcode";
+ "lng_settings_passcode_disable_sure" = "Are you sure you want to disable passcode?";
+-"lng_settings_passcode_lock_app" = "Lock Telegram with passcode";
++"lng_settings_passcode_lock_app" = "Lock Mintgram with passcode";
+ "lng_settings_passcode_wallet_about" = "This passcode protects the wallet keys stored on this device.";
+ "lng_settings_passcode_lock_off_wallet" = "Your wallet stays protected by this passcode. Only the launch lock is off.";
+ "lng_settings_use_winhello" = "Unlock with Windows Hello";
+@@ -907,23 +907,26 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_mintgram_messages_title" = "Messages";
+ "lng_mintgram_keep_deleted" = "Keep deleted messages";
+ "lng_mintgram_hide_sponsored" = "Hide sponsored messages";
+-"lng_mintgram_keep_deleted_about" = "Deleted messages and earlier versions of edited messages are kept until you close Mintgram. Right-click an edited message and choose Edit history.";
++"lng_mintgram_keep_deleted_about" = "Deleted messages and earlier versions of edited messages are kept until you close Mintgram. Right-click an edited message and choose Edit history. Anti-caps sends a message written entirely in capitals as normal text.";
+ "lng_mintgram_chats_title" = "Chats";
+ "lng_mintgram_reveal_spoilers" = "Reveal spoilers";
+ "lng_mintgram_deleted" = "deleted";
+ "lng_mintgram_track_edits" = "Keep edit history";
+-"lng_mintgram_track_edits_about" = "Keeps the earlier versions of edited messages until you close Mintgram. Right-click an edited message and choose Edit history.";
++"lng_mintgram_track_edits_about" = "Keeps the earlier versions of edited messages until you close Mintgram. Right-click an edited message and choose Edit history. Anti-caps sends a message written entirely in capitals as normal text.";
+ "lng_mintgram_edit_history" = "Edit history";
++"lng_mintgram_anti_caps" = "Anti-caps";
+ "lng_mintgram_privacy_title" = "Interface";
+ "lng_mintgram_hide_premium" = "Hide Premium offers";
+-"lng_mintgram_show_id" = "Show Copy ID in chat menu";
++"lng_mintgram_show_id" = "Show ID and account date";
+ "lng_mintgram_copy_id" = "Copy ID: {id}";
+ "lng_mintgram_send_read" = "Send read receipt";
+ "lng_mintgram_calls_title" = "Calls";
+ "lng_mintgram_confirm_calls" = "Confirm before calling";
+ "lng_mintgram_skip_rating" = "Don't ask to rate calls";
+ "lng_mintgram_confirm_call" = "Call {user}?";
+-"lng_mintgram_chats_about" = "Hiding Premium offers removes the ads for Telegram Premium. It doesn't change your account.";
++"lng_mintgram_chats_about" = "Hiding Premium offers removes the ads for Telegram Premium. It doesn't change your account. Account date is an estimate worked out from the user ID, because Telegram doesn't tell apps when an account was created.";
++"lng_mintgram_profile_id" = "ID";
++"lng_mintgram_profile_registered" = "Account date (estimate)";
+ "lng_settings_stickers_emoji" = "Stickers and emoji";
+ "lng_settings_messages" = "Messages";
+ "lng_settings_themes" = "Themes";
+@@ -1267,7 +1270,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_passcode_create_title" = "Create Local Passcode";
+ "lng_passcode_check_title" = "Enter Passcode";
+ "lng_passcode_change_title" = "Enter Passcode";
+-"lng_passcode_unlock_about" = "Unlock Telegram to continue.";
++"lng_passcode_unlock_about" = "Unlock Mintgram to continue.";
+ 
+ "lng_cloud_password_waiting_code" = "Confirmation code sent to {email}...";
+ "lng_cloud_password_confirm" = "Confirm recovery email";
+diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
+index 3af2fa9..0fc9d8e 100644
+--- a/Telegram/SourceFiles/apiwrap.cpp
++++ b/Telegram/SourceFiles/apiwrap.cpp
+@@ -4994,7 +4994,7 @@ void ApiWrap::sendMessage(
+ 
+ 	auto sending = TextWithEntities();
+ 	auto left = TextWithEntities {
+-		textWithTags.text,
++		Mintgram::AntiCaps(textWithTags.text),
+ 		TextUtilities::ConvertTextTagsToEntities(textWithTags.tags)
+ 	};
+ 	auto prepareFlags = Ui::ItemTextOptions(
+diff --git a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+index ca9995c..74c7d7a 100644
+--- a/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
++++ b/Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "info/profile/info_profile_actions.h"
++#include "mintgram/mintgram_settings.h"
+ 
+ #include "api/api_blocked_peers.h"
+ #include "api/api_chat_participants.h"
+@@ -1734,6 +1735,20 @@ BlockPart DetailsFiller::makeInfo() {
+ 			}),
+ 			QString(),
+ 			st::infoProfileLabeledUsernamePadding);
++		if (Mintgram::Get().showPeerId) {
++			const auto idText = Mintgram::PeerIdText(user);
++			addInfoOneLine(
++				tr::lng_mintgram_profile_id(),
++				rpl::single(TextWithEntities::Simple(idText)),
++				idText);
++			const auto dateText = Mintgram::AccountDateText(user);
++			if (!dateText.isEmpty()) {
++				addInfoOneLine(
++					tr::lng_mintgram_profile_registered(),
++					rpl::single(TextWithEntities::Simple(dateText)),
++					dateText);
++			}
++		}
+ 		const auto callback = UsernamesLinkCallback(
+ 			_peer,
+ 			controller,
+diff --git a/Telegram/SourceFiles/mintgram/mintgram_settings.cpp b/Telegram/SourceFiles/mintgram/mintgram_settings.cpp
+index ec58090..8af72a6 100644
+--- a/Telegram/SourceFiles/mintgram/mintgram_settings.cpp
++++ b/Telegram/SourceFiles/mintgram/mintgram_settings.cpp
+@@ -6,6 +6,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "mintgram/mintgram_settings.h"
+ 
++#include <cmath>
++#include <QtCore/QDateTime>
++#include <QtCore/QLocale>
++
+ #include "data/data_channel.h"
+ #include "data/data_chat.h"
+ #include "data/data_histories.h"
+@@ -25,6 +29,105 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ namespace Mintgram {
+ namespace {
+ 
++struct IdAnchor {
++	double id = 0;
++	double time = 0;
++};
++
++// Known sign-up points: user id and unix time. Ids grow with time, but only
++// roughly, so the result is an estimate.
++constexpr IdAnchor kIdAnchors[] = {
++	{ 1000000., 1380326400. },
++	{ 2768409., 1383264000. },
++	{ 7679610., 1388448000. },
++	{ 11538514., 1391212000. },
++	{ 15835244., 1392940000. },
++	{ 23646077., 1393459000. },
++	{ 38015510., 1393632000. },
++	{ 44634663., 1399334000. },
++	{ 46145305., 1400198000. },
++	{ 54845238., 1411257000. },
++	{ 63263518., 1414454000. },
++	{ 101260938., 1425600000. },
++	{ 103151531., 1433376000. },
++	{ 109393468., 1439078000. },
++	{ 112594714., 1439683000. },
++	{ 200097591., 1462555506. },
++	// Ids past 32 bits start at the beginning of December 2021.
++	{ 4294967296., 1638835200. },
++	{ 6865576492., 1699052400. },
++	{ 6925870357., 1701192327. },
++};
++
++} // namespace
++
++QString AntiCaps(const QString &text) {
++	if (!Get().antiCaps
++		|| text.startsWith('/')
++		|| text.contains(u"://"_q)) {
++		return text;
++	}
++	auto letters = 0;
++	for (const auto ch : text) {
++		if (ch.isLower()) {
++			return text;
++		} else if (ch.isUpper()) {
++			++letters;
++		}
++	}
++	if (letters < 4) {
++		return text;
++	}
++	auto result = text;
++	auto startOfSentence = true;
++	for (auto &ch : result) {
++		if (ch.isLetter()) {
++			if (!startOfSentence) {
++				ch = ch.toLower();
++			}
++			startOfSentence = false;
++		} else if (ch == '.' || ch == '!' || ch == '?' || ch == '\n') {
++			startOfSentence = true;
++		}
++	}
++	return result;
++}
++
++QString AccountDateText(not_null<UserData*> user) {
++	const auto id = double(peerToUser(user->id).bare);
++	constexpr auto kCount = int(sizeof(kIdAnchors) / sizeof(kIdAnchors[0]));
++	if (id < kIdAnchors[0].id) {
++		return u"~2013"_q;
++	} else if (id > kIdAnchors[kCount - 1].id) {
++		return u"~late 2023 or newer"_q;
++	}
++	for (auto i = 1; i != kCount; ++i) {
++		const auto &from = kIdAnchors[i - 1];
++		const auto &to = kIdAnchors[i];
++		if (id > to.id) {
++			continue;
++		}
++		// Ids are spread unevenly, so wide gaps use a log scale.
++		const auto wide = (to.id / from.id) > 3.;
++		const auto k = wide
++			? (std::log(id) - std::log(from.id))
++				/ (std::log(to.id) - std::log(from.id))
++			: (id - from.id) / (to.id - from.id);
++		const auto time = from.time + k * (to.time - from.time);
++		const auto date = QDateTime::fromSecsSinceEpoch(
++			qint64(time)).date();
++		if (wide) {
++			// Too uncertain for a month.
++			return u"~%1"_q.arg(date.year());
++		}
++		return u"~%1 %2"_q.arg(
++			QLocale().monthName(date.month(), QLocale::ShortFormat),
++			QString::number(date.year()));
++	}
++	return QString();
++}
++namespace {
++
+ struct Field {
+ 	const char *key;
+ 	bool Settings::*member;
+@@ -42,6 +145,7 @@ constexpr Field kFields[] = {
+ 	{ "hidePremium", &Settings::hidePremium },
+ 	{ "showPeerId", &Settings::showPeerId },
+ 	{ "trackEdits", &Settings::trackEdits },
++	{ "antiCaps", &Settings::antiCaps },
+ 	{ "confirmCalls", &Settings::confirmCalls },
+ 	{ "skipCallRating", &Settings::skipCallRating },
+ 	{ "themeInitialized", &Settings::themeInitialized },
+diff --git a/Telegram/SourceFiles/mintgram/mintgram_settings.h b/Telegram/SourceFiles/mintgram/mintgram_settings.h
+index 83d4f80..92b0eb6 100644
+--- a/Telegram/SourceFiles/mintgram/mintgram_settings.h
++++ b/Telegram/SourceFiles/mintgram/mintgram_settings.h
+@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ class HistoryItem;
+ class History;
+ class PeerData;
++class UserData;
+ 
+ namespace Main {
+ class Session;
+@@ -33,6 +34,7 @@ struct Settings {
+ 	bool hidePremium = false;
+ 	bool showPeerId = false;
+ 	bool trackEdits = false;
++	bool antiCaps = false;
+ 
+ 	// Calls.
+ 	bool confirmCalls = false;
+@@ -76,4 +78,12 @@ void RecordEdit(not_null<HistoryItem*> item, const QString &previousText);
+ // Bot API style id: users as is, groups with -, channels with -100.
+ [[nodiscard]] QString PeerIdText(not_null<PeerData*> peer);
+ 
++// Telegram does not tell apps when an account was made. This estimates it
++// from the user id, which grows with time. Rough, never exact.
++[[nodiscard]] QString AccountDateText(not_null<UserData*> user);
++
++// Anti-caps: "HELLO ALL" is sent as "Hello all". Only applies to text that
++// is entirely in capitals, and keeps the length so entities stay in place.
++[[nodiscard]] QString AntiCaps(const QString &text);
++
+ } // namespace Mintgram
+diff --git a/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp b/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp
+index 3392340..fbe4b74 100644
+--- a/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp
++++ b/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp
+@@ -120,6 +120,12 @@ void BuildMessages(SectionBuilder &builder) {
+ 		tr::lng_mintgram_track_edits(),
+ 		&Mintgram::Settings::trackEdits,
+ 		{ u"edit"_q, u"history"_q, u"edited"_q });
++	AddToggle(
++		builder,
++		u"mintgram/messages/caps"_q,
++		tr::lng_mintgram_anti_caps(),
++		&Mintgram::Settings::antiCaps,
++		{ u"caps"_q, u"capital"_q, u"uppercase"_q });
+ 	AddToggle(
+ 		builder,
+ 		u"mintgram/messages/spoilers"_q,
+diff --git a/Telegram/SourceFiles/window/window_main_menu.cpp b/Telegram/SourceFiles/window/window_main_menu.cpp
+index 2913034..f3b2586 100644
+--- a/Telegram/SourceFiles/window/window_main_menu.cpp
++++ b/Telegram/SourceFiles/window/window_main_menu.cpp
+@@ -42,6 +42,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "settings/sections/settings_advanced.h"
+ #include "settings/sections/settings_calls.h"
+ #include "settings/sections/settings_information.h"
++#include "settings/sections/settings_mintgram.h"
+ #include "settings/settings_common.h"
+ #include "storage/localstorage.h"
+ #include "storage/storage_account.h"
+@@ -801,6 +802,12 @@ void MainMenu::setupMenu() {
+ 	)->setClickedCallback([=] {
+ 		controller->showSettings();
+ 	});
++	addAction(
++		tr::lng_settings_mintgram(),
++		{ &st::menuIconStealth }
++	)->setClickedCallback([=] {
++		controller->showSettings(Settings::MintgramId());
++	});
+ 
+ 	_nightThemeToggle = addAction(
+ 		tr::lng_menu_night_mode(),
