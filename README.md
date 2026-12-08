@@ -25,7 +25,10 @@ This repo doesn't hold a full copy of Telegram Desktop. It holds Mintgram's chan
    - Don't mark stories as viewed.
    - Don't mark voice messages, video messages and view-once media as opened.
 4. **Anti-Delete**: messages that others delete stay in the chat with a "deleted" label until you close Mintgram.
-5. **Chats**: hide sponsored messages, and reveal text spoilers automatically.
+5. **Messages**: keep the earlier versions of edited messages (right-click an edited message, then **Edit history**), and reveal text spoilers automatically.
+6. **Interface**: hide sponsored messages, hide Telegram Premium offers, and add **Copy ID** to the chat list menu. With Ghost Mode on, the chat list menu also has **Send read receipt**, and **Mark as read** sends a real receipt.
+7. **Calls**: ask before placing a call, and skip the rating prompt after a call.
+8. **Theme**: a black and green theme is the default on first start (Settings → Chat Settings → the theme called Mintgram). `scripts/make_theme.py` builds it from Telegram's night theme during the build.
 
 The build also turns off auto-update, since that would replace Mintgram with official Telegram, and turns off crash reports to Telegram.
 

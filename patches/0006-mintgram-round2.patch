@@ -1,0 +1,585 @@
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index b1a85e0..6ab7a5f 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -907,16 +907,29 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_mintgram_messages_title" = "Messages";
+ "lng_mintgram_keep_deleted" = "Keep deleted messages";
+ "lng_mintgram_hide_sponsored" = "Hide sponsored messages";
+-"lng_mintgram_keep_deleted_about" = "Messages that others delete stay in the chat, marked as deleted, until you close Mintgram.";
++"lng_mintgram_keep_deleted_about" = "Deleted messages and earlier versions of edited messages are kept until you close Mintgram. Right-click an edited message and choose Edit history.";
+ "lng_mintgram_chats_title" = "Chats";
+ "lng_mintgram_reveal_spoilers" = "Reveal spoilers";
+ "lng_mintgram_deleted" = "deleted";
++"lng_mintgram_track_edits" = "Keep edit history";
++"lng_mintgram_track_edits_about" = "Keeps the earlier versions of edited messages until you close Mintgram. Right-click an edited message and choose Edit history.";
++"lng_mintgram_edit_history" = "Edit history";
++"lng_mintgram_privacy_title" = "Interface";
++"lng_mintgram_hide_premium" = "Hide Premium offers";
++"lng_mintgram_show_id" = "Show Copy ID in chat menu";
++"lng_mintgram_copy_id" = "Copy ID: {id}";
++"lng_mintgram_send_read" = "Send read receipt";
++"lng_mintgram_calls_title" = "Calls";
++"lng_mintgram_confirm_calls" = "Confirm before calling";
++"lng_mintgram_skip_rating" = "Don't ask to rate calls";
++"lng_mintgram_confirm_call" = "Call {user}?";
++"lng_mintgram_chats_about" = "Hiding Premium offers removes the ads for Telegram Premium. It doesn't change your account.";
+ "lng_settings_stickers_emoji" = "Stickers and emoji";
+ "lng_settings_messages" = "Messages";
+ "lng_settings_themes" = "Themes";
+ "lng_settings_theme_day" = "Day";
+ "lng_settings_theme_classic" = "Classic";
+-"lng_settings_theme_tinted" = "Tinted";
++"lng_settings_theme_tinted" = "Mintgram";
+ "lng_settings_theme_night" = "Night";
+ "lng_settings_theme_accent_title" = "Choose accent color";
+ "lng_settings_theme_system_accent_color" = "System accent color";
+diff --git a/Telegram/SourceFiles/calls/calls_call.cpp b/Telegram/SourceFiles/calls/calls_call.cpp
+index b1b6a49..c646ef4 100644
+--- a/Telegram/SourceFiles/calls/calls_call.cpp
++++ b/Telegram/SourceFiles/calls/calls_call.cpp
+@@ -28,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "mtproto/mtproto_dh_utils.h"
+ #include "storage/storage_account.h"
+ #include "ui/boxes/confirm_box.h"
++#include "mintgram/mintgram_settings.h"
+ #include "ui/boxes/rate_call_box.h"
+ #include "webrtc/webrtc_create_adm.h"
+ #include "webrtc/webrtc_environment.h"
+@@ -946,7 +947,10 @@ bool Call::handleUpdate(const MTPPhoneCall &call) {
+ 				)).send();
+ 			}
+ 		}
+-		if (data.is_need_rating() && _id && _accessHash) {
++		if (data.is_need_rating()
++			&& !Mintgram::Get().skipCallRating
++			&& _id
++			&& _accessHash) {
+ 			_ratingRequested = true;
+ 		}
+ 		if (const auto duration = data.vduration()) {
+diff --git a/Telegram/SourceFiles/calls/calls_instance.cpp b/Telegram/SourceFiles/calls/calls_instance.cpp
+index 5f3dd2e..6de6bf3 100644
+--- a/Telegram/SourceFiles/calls/calls_instance.cpp
++++ b/Telegram/SourceFiles/calls/calls_instance.cpp
+@@ -42,6 +42,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "mtproto/dedicated_file_loader.h"
+ #include "mtproto/mtproto_config.h"
+ #include "mtproto/mtproto_dh_utils.h"
++#include "mintgram/mintgram_settings.h"
+ #include "platform/platform_specific.h"
+ #include "ui/boxes/confirm_box.h"
+ #include "ui/toast/toast.h"
+@@ -264,6 +265,23 @@ void Instance::startOutgoingCall(
+ 			user->name())));
+ 		return;
+ 	}
++	static auto confirmedByMintgram = false;
++	if (Mintgram::Get().confirmCalls && !confirmedByMintgram) {
++		Ui::show(Ui::MakeConfirmBox({
++			.text = tr::lng_mintgram_confirm_call(
++				tr::now,
++				lt_user,
++				user->name()),
++			.confirmed = crl::guard(this, [=](Fn<void()> &&close) {
++				close();
++				confirmedByMintgram = true;
++				startOutgoingCall(user, args);
++				confirmedByMintgram = false;
++			}),
++			.confirmText = tr::lng_call_start(),
++		}));
++		return;
++	}
+ 	const auto session = &user->session();
+ 	requestPermissionsOrFail(crl::guard(session, [=] {
+ 		if (session->account().maybeSession() != session
+diff --git a/Telegram/SourceFiles/core/application.cpp b/Telegram/SourceFiles/core/application.cpp
+index ac895b2..a599553 100644
+--- a/Telegram/SourceFiles/core/application.cpp
++++ b/Telegram/SourceFiles/core/application.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "core/application.h"
++#include "mintgram/mintgram_settings.h"
+ 
+ #include "data/data_abstract_structure.h"
+ #include "data/data_channel.h"
+@@ -575,6 +576,16 @@ void Application::startDomain() {
+ void Application::startSettingsAndBackground() {
+ 	Local::rewriteSettingsIfNeeded();
+ 	Window::Theme::Background()->start();
++	if (!Mintgram::Get().themeInitialized) {
++		// First start: use the black and green night theme.
++		Mintgram::Update([](Mintgram::Settings &settings) {
++			settings.themeInitialized = true;
++		});
++		if (!Window::Theme::IsNightMode()) {
++			Window::Theme::ToggleNightMode();
++			Window::Theme::KeepApplied();
++		}
++	}
+ 	checkSystemDarkMode();
+ 	Ui::SetScreenReaderModeDisabled(
+ 		settings().readPref<bool>(kScreenReaderModeDisabledKey));
+diff --git a/Telegram/SourceFiles/data/data_histories.cpp b/Telegram/SourceFiles/data/data_histories.cpp
+index 04e32b2..c3ce852 100644
+--- a/Telegram/SourceFiles/data/data_histories.cpp
++++ b/Telegram/SourceFiles/data/data_histories.cpp
+@@ -780,7 +780,8 @@ void Histories::sendReadRequest(not_null<History*> history, State &state) {
+ 			sendReadRequests();
+ 			finish();
+ 		};
+-		if (Mintgram::Get().ghostNoReadReceipts) {
++		if (Mintgram::Get().ghostNoReadReceipts
++			&& !Mintgram::TakeForcedRead(history)) {
+ 			// Ghost Mode: read locally, don't tell the server, and don't
+ 			// ask the server for the unread count, which would undo it.
+ 			crl::on_main(&session(), [=] {
+diff --git a/Telegram/SourceFiles/data/data_histories.h b/Telegram/SourceFiles/data/data_histories.h
+index 0877baa..27ffe91 100644
+--- a/Telegram/SourceFiles/data/data_histories.h
++++ b/Telegram/SourceFiles/data/data_histories.h
+@@ -61,6 +61,9 @@ public:
+ 	void readInbox(not_null<History*> history);
+ 	void readInboxTill(not_null<HistoryItem*> item);
+ 	void readInboxTill(not_null<History*> history, MsgId tillId);
++	void readInboxTillForce(not_null<History*> history, MsgId tillId) {
++		readInboxTill(history, tillId, true);
++	}
+ 	void readInboxOnNewMessage(not_null<HistoryItem*> item);
+ 	void readClientSideMessage(not_null<HistoryItem*> item);
+ 	void sendPendingReadInbox(not_null<History*> history);
+diff --git a/Telegram/SourceFiles/history/history_item.cpp b/Telegram/SourceFiles/history/history_item.cpp
+index 35d7420..a32c87f 100644
+--- a/Telegram/SourceFiles/history/history_item.cpp
++++ b/Telegram/SourceFiles/history/history_item.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "history/history_item.h"
++#include "mintgram/mintgram_settings.h"
+ 
+ #include "api/api_premium.h"
+ #include "api/api_sensitive_content.h"
+@@ -2452,6 +2453,11 @@ void HistoryItem::applyEdition(HistoryMessageEdition &&edition) {
+ 	}
+ 	history()->session().ephemeralMessages().revertAnchored(this);
+ 
++	const auto mintgramPreviousText = originalText().text;
++	const auto mintgramEditGuard = gsl::finally([&] {
++		Mintgram::RecordEdit(this, mintgramPreviousText);
++	});
++
+ 	int keyboardTop = -1;
+ 	//if (!pendingResize()) {// #TODO edit bot message
+ 	//	if (auto keyboard = inlineReplyKeyboard()) {
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index 8f602bf..f89bcef 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -72,6 +72,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "iv/editor/iv_editor_session.h"
+ #include "iv/iv_rich_message_html_export.h"
+ #include "lang/lang_keys.h"
++#include "mintgram/mintgram_settings.h"
+ #include "main/main_app_config.h"
+ #include "main/main_session.h"
+ #include "main/main_session_settings.h"
+@@ -1904,6 +1905,14 @@ void FillContextMenuItems(
+ 		if (const auto document = media ? media->getDocument() : nullptr) {
+ 			AddDocumentActions(result, document, view->data(), list);
+ 		}
++		if (Mintgram::HasEditHistory(view->data())) {
++			result->addAction(tr::lng_mintgram_edit_history(tr::now), [=] {
++				if (const auto item = owner->message(itemId)) {
++					list->controller()->show(Ui::MakeInformBox(
++						Mintgram::EditHistoryText(item)));
++				}
++			}, &st::menuIconInfo);
++		}
+ 		if (!link && (view->hasVisibleText() || mediaHasTextForCopy)) {
+ 			if (!list->hasCopyRestriction(view->data())) {
+ 				const auto asGroup = (request.pointState != PointState::GroupPart);
+diff --git a/Telegram/SourceFiles/main/main_session.cpp b/Telegram/SourceFiles/main/main_session.cpp
+index dc16da9..fd5d951 100644
+--- a/Telegram/SourceFiles/main/main_session.cpp
++++ b/Telegram/SourceFiles/main/main_session.cpp
+@@ -47,6 +47,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "lang/lang_keys.h"
+ #include "main/session/send_as_peers.h"
+ #include "main/main_account.h"
++#include "mintgram/mintgram_settings.h"
+ #include "main/main_app_config.h"
+ #include "main/main_domain.h"
+ #include "main/main_session_settings.h"
+@@ -391,12 +392,14 @@ rpl::producer<bool> Session::premiumPossibleValue() const {
+ 	});
+ 	return rpl::combine(
+ 		std::move(premium),
+-		_premiumPossible.value(),
++		_premiumPossible.value() | rpl::map([](bool possible) {
++			return possible && !Mintgram::Get().hidePremium;
++		}),
+ 		_1 || _2);
+ }
+ 
+ bool Session::premiumCanBuy() const {
+-	return _premiumPossible.current();
++	return _premiumPossible.current() && !Mintgram::Get().hidePremium;
+ }
+ 
+ bool Session::isTestMode() const {
+diff --git a/Telegram/SourceFiles/menu/menu_mark_as_read.cpp b/Telegram/SourceFiles/menu/menu_mark_as_read.cpp
+index dcc5680..85a2293 100644
+--- a/Telegram/SourceFiles/menu/menu_mark_as_read.cpp
++++ b/Telegram/SourceFiles/menu/menu_mark_as_read.cpp
+@@ -5,6 +5,7 @@ the official desktop application for the Telegram messaging service.
+ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
++#include "mintgram/mintgram_settings.h"
+ #include "menu/menu_mark_as_read.h"
+ 
+ #include "core/application.h"
+@@ -93,6 +94,7 @@ void MarkAsReadThread(
+ 		not_null<Data::Thread*> thread,
+ 		MarkAsReadMuted muted) {
+ 	const auto readHistory = [&](not_null<History*> history) {
++		Mintgram::ForceRead(history);
+ 		history->owner().histories().readInbox(history);
+ 	};
+ 	if (!IsUnreadThread(thread)
+diff --git a/Telegram/SourceFiles/mintgram/mintgram_settings.cpp b/Telegram/SourceFiles/mintgram/mintgram_settings.cpp
+index 0fd78db..ec58090 100644
+--- a/Telegram/SourceFiles/mintgram/mintgram_settings.cpp
++++ b/Telegram/SourceFiles/mintgram/mintgram_settings.cpp
+@@ -6,7 +6,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "mintgram/mintgram_settings.h"
+ 
++#include "data/data_channel.h"
++#include "data/data_chat.h"
++#include "data/data_histories.h"
++#include "data/data_peer.h"
+ #include "data/data_session.h"
++#include "data/data_user.h"
+ #include "history/history.h"
+ #include "history/history_item.h"
+ #include "main/main_session.h"
+@@ -34,6 +39,12 @@ constexpr Field kFields[] = {
+ 	{ "keepDeletedMessages", &Settings::keepDeletedMessages },
+ 	{ "hideSponsored", &Settings::hideSponsored },
+ 	{ "revealSpoilers", &Settings::revealSpoilers },
++	{ "hidePremium", &Settings::hidePremium },
++	{ "showPeerId", &Settings::showPeerId },
++	{ "trackEdits", &Settings::trackEdits },
++	{ "confirmCalls", &Settings::confirmCalls },
++	{ "skipCallRating", &Settings::skipCallRating },
++	{ "themeInitialized", &Settings::themeInitialized },
+ };
+ 
+ struct State {
+@@ -41,6 +52,10 @@ struct State {
+ 	bool loaded = false;
+ 	rpl::event_stream<> changes;
+ 	base::flat_set<std::pair<uint64, FullMsgId>> keptDeleted;
++	base::flat_set<not_null<const History*>> forcedRead;
++	base::flat_map<
++		std::pair<uint64, FullMsgId>,
++		std::vector<QString>> edits;
+ };
+ 
+ State &Current() {
+@@ -141,4 +156,84 @@ bool IsKeptDeleted(not_null<const HistoryItem*> item) {
+ 		item->fullId()));
+ }
+ 
++void ForceRead(not_null<const History*> history) {
++	if (Get().ghostNoReadReceipts) {
++		Current().forcedRead.emplace(history);
++	}
++}
++
++bool TakeForcedRead(not_null<const History*> history) {
++	auto &forced = Current().forcedRead;
++	if (forced.empty()) {
++		return false;
++	}
++	const auto i = forced.find(history);
++	if (i == end(forced)) {
++		return false;
++	}
++	forced.erase(i);
++	return true;
++}
++
++void SendReadReceipt(not_null<History*> history) {
++	ForceRead(history);
++	const auto histories = &history->owner().histories();
++	if (const auto last = history->lastServerMessage()) {
++		histories->readInboxTillForce(history, last->id);
++	} else {
++		histories->readInbox(history);
++	}
++}
++
++void RecordEdit(not_null<HistoryItem*> item, const QString &previousText) {
++	if (!Get().trackEdits
++		|| previousText.isEmpty()
++		|| previousText == item->originalText().text) {
++		return;
++	}
++	auto &list = Current().edits[std::make_pair(
++		item->history()->session().uniqueId(),
++		item->fullId())];
++	constexpr auto kMaxVersions = 30;
++	if (list.size() < kMaxVersions) {
++		list.push_back(previousText);
++	}
++}
++
++bool HasEditHistory(not_null<const HistoryItem*> item) {
++	const auto &edits = Current().edits;
++	return !edits.empty() && edits.contains(std::make_pair(
++		item->history()->session().uniqueId(),
++		item->fullId()));
++}
++
++QString EditHistoryText(not_null<const HistoryItem*> item) {
++	const auto &edits = Current().edits;
++	const auto i = edits.find(std::make_pair(
++		item->history()->session().uniqueId(),
++		item->fullId()));
++	if (i == end(edits)) {
++		return QString();
++	}
++	auto result = QString();
++	auto number = 0;
++	for (const auto &text : i->second) {
++		result += u"#%1\n%2\n\n"_q.arg(++number).arg(text);
++	}
++	result += u"#%1 (current)\n%2"_q.arg(++number).arg(
++		item->originalText().text);
++	return result;
++}
++
++QString PeerIdText(not_null<PeerData*> peer) {
++	if (const auto user = peer->asUser()) {
++		return QString::number(peerToUser(user->id).bare);
++	} else if (const auto chat = peer->asChat()) {
++		return u"-"_q + QString::number(peerToChat(chat->id).bare);
++	} else if (const auto channel = peer->asChannel()) {
++		return u"-100"_q + QString::number(peerToChannel(channel->id).bare);
++	}
++	return QString::number(peer->id.value);
++}
++
+ } // namespace Mintgram
+diff --git a/Telegram/SourceFiles/mintgram/mintgram_settings.h b/Telegram/SourceFiles/mintgram/mintgram_settings.h
+index e101593..83d4f80 100644
+--- a/Telegram/SourceFiles/mintgram/mintgram_settings.h
++++ b/Telegram/SourceFiles/mintgram/mintgram_settings.h
+@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #pragma once
+ 
+ class HistoryItem;
++class History;
++class PeerData;
+ 
+ namespace Main {
+ class Session;
+@@ -28,6 +30,16 @@ struct Settings {
+ 
+ 	// Chats.
+ 	bool revealSpoilers = false;
++	bool hidePremium = false;
++	bool showPeerId = false;
++	bool trackEdits = false;
++
++	// Calls.
++	bool confirmCalls = false;
++	bool skipCallRating = false;
++
++	// Internal, not shown in settings.
++	bool themeInitialized = false;
+ };
+ 
+ // Settings are loaded from tdata/mintgram.json on first use.
+@@ -50,4 +62,18 @@ void Update(Fn<void(Settings&)> change);
+ 
+ [[nodiscard]] bool IsKeptDeleted(not_null<const HistoryItem*> item);
+ 
++// Read receipts. In Ghost Mode the next read of the chat is sent for real
++// when the person explicitly asked for it (Mark as read, Send read receipt).
++void ForceRead(not_null<const History*> history);
++[[nodiscard]] bool TakeForcedRead(not_null<const History*> history);
++void SendReadReceipt(not_null<History*> history);
++
++// Edit history: previous texts of edited messages, kept until restart.
++void RecordEdit(not_null<HistoryItem*> item, const QString &previousText);
++[[nodiscard]] bool HasEditHistory(not_null<const HistoryItem*> item);
++[[nodiscard]] QString EditHistoryText(not_null<const HistoryItem*> item);
++
++// Bot API style id: users as is, groups with -, channels with -100.
++[[nodiscard]] QString PeerIdText(not_null<PeerData*> peer);
++
+ } // namespace Mintgram
+diff --git a/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp b/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp
+index 39cbd3f..3392340 100644
+--- a/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp
++++ b/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp
+@@ -116,27 +116,68 @@ void BuildMessages(SectionBuilder &builder) {
+ 		{ u"anti-delete"_q, u"deleted"_q, u"keep"_q });
+ 	AddToggle(
+ 		builder,
+-		u"mintgram/messages/sponsored"_q,
++		u"mintgram/messages/edits"_q,
++		tr::lng_mintgram_track_edits(),
++		&Mintgram::Settings::trackEdits,
++		{ u"edit"_q, u"history"_q, u"edited"_q });
++	AddToggle(
++		builder,
++		u"mintgram/messages/spoilers"_q,
++		tr::lng_mintgram_reveal_spoilers(),
++		&Mintgram::Settings::revealSpoilers,
++		{ u"spoilers"_q, u"reveal"_q, u"hidden"_q });
++	builder.addSkip();
++	builder.addDividerText(tr::lng_mintgram_keep_deleted_about());
++	builder.addSkip();
++}
++
++void BuildInterface(SectionBuilder &builder) {
++	builder.addSubsectionTitle({
++		.id = u"mintgram/interface"_q,
++		.title = tr::lng_mintgram_privacy_title(),
++		.keywords = { u"interface"_q },
++	});
++	AddToggle(
++		builder,
++		u"mintgram/interface/sponsored"_q,
+ 		tr::lng_mintgram_hide_sponsored(),
+ 		&Mintgram::Settings::hideSponsored,
+ 		{ u"ads"_q, u"sponsored"_q, u"advertising"_q });
++	AddToggle(
++		builder,
++		u"mintgram/interface/premium"_q,
++		tr::lng_mintgram_hide_premium(),
++		&Mintgram::Settings::hidePremium,
++		{ u"premium"_q, u"offers"_q, u"ads"_q });
++	AddToggle(
++		builder,
++		u"mintgram/interface/id"_q,
++		tr::lng_mintgram_show_id(),
++		&Mintgram::Settings::showPeerId,
++		{ u"id"_q, u"copy"_q, u"user id"_q });
+ 	builder.addSkip();
+-	builder.addDividerText(tr::lng_mintgram_keep_deleted_about());
++	builder.addDividerText(tr::lng_mintgram_chats_about());
+ 	builder.addSkip();
+ }
+ 
+-void BuildChats(SectionBuilder &builder) {
++void BuildCalls(SectionBuilder &builder) {
+ 	builder.addSubsectionTitle({
+-		.id = u"mintgram/chats"_q,
+-		.title = tr::lng_mintgram_chats_title(),
+-		.keywords = { u"chats"_q },
++		.id = u"mintgram/calls"_q,
++		.title = tr::lng_mintgram_calls_title(),
++		.keywords = { u"calls"_q },
+ 	});
+ 	AddToggle(
+ 		builder,
+-		u"mintgram/chats/spoilers"_q,
+-		tr::lng_mintgram_reveal_spoilers(),
+-		&Mintgram::Settings::revealSpoilers,
+-		{ u"spoilers"_q, u"reveal"_q, u"hidden"_q });
++		u"mintgram/calls/confirm"_q,
++		tr::lng_mintgram_confirm_calls(),
++		&Mintgram::Settings::confirmCalls,
++		{ u"call"_q, u"confirm"_q });
++	AddToggle(
++		builder,
++		u"mintgram/calls/rating"_q,
++		tr::lng_mintgram_skip_rating(),
++		&Mintgram::Settings::skipCallRating,
++		{ u"call"_q, u"rate"_q, u"rating"_q });
+ 	builder.addSkip();
+ }
+ 
+@@ -144,7 +185,8 @@ void BuildMintgramSectionContent(SectionBuilder &builder) {
+ 	builder.addSkip();
+ 	BuildGhostMode(builder);
+ 	BuildMessages(builder);
+-	BuildChats(builder);
++	BuildInterface(builder);
++	BuildCalls(builder);
+ }
+ 
+ const auto kMeta = BuildHelper({
+diff --git a/Telegram/SourceFiles/window/themes/window_themes_embedded.cpp b/Telegram/SourceFiles/window/themes/window_themes_embedded.cpp
+index bfc8dcc..9eb8cfb 100644
+--- a/Telegram/SourceFiles/window/themes/window_themes_embedded.cpp
++++ b/Telegram/SourceFiles/window/themes/window_themes_embedded.cpp
+@@ -374,14 +374,14 @@ std::vector<EmbeddedScheme> EmbeddedThemes() {
+ 		},
+ 		EmbeddedScheme{
+ 			EmbeddedType::Night,
+-			qColor("485761"),
+-			qColor("5ca7d4"),
+-			qColor("6b808d"),
+-			qColor("6b808d"),
+-			qColor("5ca7d4"),
++			qColor("3a403d"),
++			qColor("52c180"),
++			qColor("6d756f"),
++			qColor("6d756f"),
++			qColor("52c180"),
+ 			name(tr::lng_settings_theme_tinted),
+ 			":/gui/night.tdesktop-theme",
+-			qColor("5288c1")
++			qColor("52c180")
+ 		},
+ 		EmbeddedScheme{
+ 			EmbeddedType::NightGreen,
+diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
+index 630d72e..7c472cd 100644
+--- a/Telegram/SourceFiles/window/window_peer_menu.cpp
++++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
+@@ -65,6 +65,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "data/data_forum.h"
+ #include "data/data_forum_topic.h"
+ #include "data/data_histories.h"
++#include "mintgram/mintgram_settings.h"
++#include "ui/text/text_entity.h"
+ #include "data/data_media_types.h"
+ #include "data/data_peer_values.h"
+ #include "data/data_poll.h"
+@@ -745,6 +747,25 @@ void Filler::addToggleUnreadMark() {
+ 	const auto peer = _peer;
+ 	const auto unread = MarkAsReadMenu::IsUnreadThread(_thread);
+ 	const auto history = _request.key.history();
++	if (Mintgram::Get().showPeerId && peer) {
++		const auto text = Mintgram::PeerIdText(peer);
++		_addAction(tr::lng_mintgram_copy_id(tr::now, lt_id, text), [=] {
++			TextUtilities::SetClipboardText(TextForMimeData::Simple(text));
++		}, &st::menuIconCopy);
++	}
++	if (Mintgram::Get().ghostNoReadReceipts
++		&& _thread
++		&& history
++		&& !unread) {
++		const auto weakThread = base::make_weak(_thread);
++		_addAction(tr::lng_mintgram_send_read(tr::now), [=] {
++			if (const auto thread = weakThread.get()) {
++				if (const auto history = thread->asHistory()) {
++					Mintgram::SendReadReceipt(history);
++				}
++			}
++		}, &st::menuIconMarkRead);
++	}
+ 	if (!_thread || !_thread->canToggleUnread(unread)) {
+ 		return;
+ 	}
