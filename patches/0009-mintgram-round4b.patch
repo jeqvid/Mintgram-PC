@@ -1,0 +1,1413 @@
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 5768dc7..04bb8fa 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2877,6 +2877,7 @@ PRIVATE
+     mainwindow.cpp
+     mintgram/mintgram_settings.cpp
+     mintgram/mintgram_settings.h
++    mintgram/mintgram_stream_proof.cpp
+     mainwindow.h
+     settings.cpp
+     settings.h
+diff --git a/Telegram/Resources/icons/chat/mintgram_deleted.svg b/Telegram/Resources/icons/chat/mintgram_deleted.svg
+new file mode 100644
+index 0000000..c4f62e1
+--- /dev/null
++++ b/Telegram/Resources/icons/chat/mintgram_deleted.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path fill="#000" fill-rule="evenodd" d="M9.6 2h4.8c.8 0 1.4.6 1.5 1.4l.1.6H20c.6 0 1 .4 1 1s-.4 1-1 1H4c-.6 0-1-.4-1-1s.4-1 1-1h4l.1-.6C8.2 2.6 8.8 2 9.6 2zM5 7.5h14l-1 12.7c-.1 1-.9 1.8-2 1.8H8c-1.1 0-1.9-.8-2-1.8L5 7.5zm4.2 3c-.4 0-.7.3-.7.7l.4 7.2c0 .4.4.7.8.6.4 0 .7-.4.6-.8l-.4-7.1c0-.4-.3-.6-.7-.6zm5.6 0c-.4 0-.7.2-.7.6l-.4 7.1c0 .4.2.8.6.8.4.1.8-.2.8-.6l.4-7.2c0-.4-.3-.7-.7-.7z"/></svg>
+diff --git a/Telegram/Resources/icons/chat/mintgram_edited.svg b/Telegram/Resources/icons/chat/mintgram_edited.svg
+new file mode 100644
+index 0000000..6b68091
+--- /dev/null
++++ b/Telegram/Resources/icons/chat/mintgram_edited.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path fill="#000" fill-rule="evenodd" d="M15.1 4.9l4 4L8.4 19.6l-4.9 1.1c-.4.1-.8-.3-.7-.7l1.1-4.9L15.1 4.9zm1.6-1.6l1.1-1.1c.6-.6 1.5-.6 2.1 0l1.9 1.9c.6.6.6 1.5 0 2.1l-1.1 1.1-4-4z"/></svg>
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index ee18305..3e9e498 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -927,6 +927,32 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_mintgram_chats_about" = "Hiding Premium offers removes the ads for Telegram Premium. It doesn't change your account. Account date is an estimate worked out from the user ID, because Telegram doesn't tell apps when an account was created.";
+ "lng_mintgram_profile_id" = "ID";
+ "lng_mintgram_profile_registered" = "Account date (estimate)";
++"lng_mintgram_app_name" = "Mintgram Desktop";
++"lng_mintgram_home_about" = "Telegram Desktop with Ghost Mode, kept deleted and edited messages and more.";
++"lng_mintgram_categories" = "Categories";
++"lng_mintgram_links" = "Links";
++"lng_mintgram_channel" = "Mintgram channel";
++"lng_mintgram_ghost_toggle" = "Ghost Mode";
++"lng_mintgram_ghost_toggle_about" = "Turns on every Ghost Mode switch below at once. You can also turn it on from the side menu.";
++"lng_mintgram_ghost_extras" = "Extras";
++"lng_mintgram_read_on_send" = "Read when you send a message";
++"lng_mintgram_always_online" = "Always online";
++"lng_mintgram_ghost_extras_about" = "Read when you send a message: replying to a chat marks it as read there, so it doesn't look like you skipped it. Always online keeps you online while Mintgram is open; it doesn't work together with Stay offline.";
++"lng_mintgram_deleted_edited" = "Deleted & Edited";
++"lng_mintgram_deleted_title" = "Deleted messages";
++"lng_mintgram_deleted_opacity" = "Deleted messages transparency";
++"lng_mintgram_edited_title" = "Edited messages";
++"lng_mintgram_show_original" = "Show the original text above";
++"lng_mintgram_strike_original" = "Cross out the original";
++"lng_mintgram_edited_opacity" = "Original text transparency";
++"lng_mintgram_edited_about" = "Edited messages show a pencil and deleted ones a trash can. The original text of an edited message is shown faded above the new text.";
++"lng_mintgram_other_title" = "Other";
++"lng_mintgram_appearance_title" = "Appearance";
++"lng_mintgram_oled" = "OLED theme";
++"lng_mintgram_oled_about" = "Pure black backgrounds, for OLED screens. Turns on night mode.";
++"lng_mintgram_privacy_page" = "Privacy";
++"lng_mintgram_stream_proof" = "Stream proof";
++"lng_mintgram_stream_proof_about" = "Mintgram windows don't show up in screenshots, screen recordings or screen sharing, so you can stream without showing your chats. Needs Windows 10 version 2004 or newer.";
+ "lng_settings_stickers_emoji" = "Stickers and emoji";
+ "lng_settings_messages" = "Messages";
+ "lng_settings_themes" = "Themes";
+diff --git a/Telegram/Resources/qrc/telegram/telegram.qrc b/Telegram/Resources/qrc/telegram/telegram.qrc
+index 95921b1..60fce2d 100644
+--- a/Telegram/Resources/qrc/telegram/telegram.qrc
++++ b/Telegram/Resources/qrc/telegram/telegram.qrc
+@@ -24,6 +24,7 @@
+     <file alias="art/premium/diamond/widths.bin">../../art/premium/diamond/widths.bin</file>
+     <file alias="day-blue.tdesktop-theme">../../day-blue.tdesktop-theme</file>
+     <file alias="night.tdesktop-theme">../../night.tdesktop-theme</file>
++    <file alias="night_oled.tdesktop-theme">../../night_oled.tdesktop-theme</file>
+     <file alias="night-green.tdesktop-theme">../../night-green.tdesktop-theme</file>
+     <file alias="day-custom-base.tdesktop-theme">../../day-custom-base.tdesktop-theme</file>
+     <file alias="night-custom-base.tdesktop-theme">../../night-custom-base.tdesktop-theme</file>
+diff --git a/Telegram/SourceFiles/api/api_updates.cpp b/Telegram/SourceFiles/api/api_updates.cpp
+index d8e8f06..0a9f9e3 100644
+--- a/Telegram/SourceFiles/api/api_updates.cpp
++++ b/Telegram/SourceFiles/api/api_updates.cpp
+@@ -1104,6 +1104,8 @@ void Updates::updateOnline(crl::time lastNonIdleTime, bool gotOtherOffline) {
+ 	}
+ 	if (Mintgram::Get().ghostOffline) {
+ 		isOnline = false;
++	} else if (Mintgram::Get().alwaysOnline && !Core::Quitting()) {
++		isOnline = true;
+ 	}
+ 	auto ms = crl::now();
+ 	if (isOnline != _lastWasOnline
+diff --git a/Telegram/SourceFiles/apiwrap.cpp b/Telegram/SourceFiles/apiwrap.cpp
+index 0fc9d8e..4f984c9 100644
+--- a/Telegram/SourceFiles/apiwrap.cpp
++++ b/Telegram/SourceFiles/apiwrap.cpp
+@@ -4991,6 +4991,7 @@ void ApiWrap::sendMessage(
+ 		return;
+ 	}
+ 	local().saveRecentSentHashtags(textWithTags.text);
++	Mintgram::ReadOnAction(history);
+ 
+ 	auto sending = TextWithEntities();
+ 	auto left = TextWithEntities {
+diff --git a/Telegram/SourceFiles/core/application.cpp b/Telegram/SourceFiles/core/application.cpp
+index a599553..9088c73 100644
+--- a/Telegram/SourceFiles/core/application.cpp
++++ b/Telegram/SourceFiles/core/application.cpp
+@@ -586,6 +586,7 @@ void Application::startSettingsAndBackground() {
+ 			Window::Theme::KeepApplied();
+ 		}
+ 	}
++	Mintgram::InitStreamProof();
+ 	checkSystemDarkMode();
+ 	Ui::SetScreenReaderModeDisabled(
+ 		settings().readPref<bool>(kScreenReaderModeDisabledKey));
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index 6704bac..455ea9a 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -5,6 +5,7 @@ the official desktop application for the Telegram messaging service.
+ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
++#include "mintgram/mintgram_settings.h"
+ #include "history/history_inner_widget.h"
+ 
+ #include "api/api_attached_stickers.h"
+@@ -1648,7 +1649,16 @@ void HistoryInner::paintEvent(QPaintEvent *e) {
+ 			context.fullMessageSelected = selection.fullMessageSelected;
+ 			context.messageSelection = selection.messageSelection;
+ 			context.highlight = _widget->itemHighlight(view->data());
+-			view->draw(p, context);
++			{
++				const auto mintgramOpacity = Mintgram::ItemOpacity(view->data());
++				if (mintgramOpacity < 1.) {
++					p.setOpacity(mintgramOpacity);
++				}
++				view->draw(p, context);
++				if (mintgramOpacity < 1.) {
++					p.setOpacity(1.);
++				}
++			}
+ 			processPainted(view, top, height);
+ 
+ 			top += height;
+@@ -1717,7 +1727,16 @@ void HistoryInner::paintEvent(QPaintEvent *e) {
+ 				context.fullMessageSelected = selection.fullMessageSelected;
+ 				context.messageSelection = selection.messageSelection;
+ 				context.highlight = _widget->itemHighlight(item);
++				{
++				const auto mintgramOpacity = Mintgram::ItemOpacity(view->data());
++				if (mintgramOpacity < 1.) {
++					p.setOpacity(mintgramOpacity);
++				}
+ 				view->draw(p, context);
++				if (mintgramOpacity < 1.) {
++					p.setOpacity(1.);
++				}
++			}
+ 				processPainted(view, top, height);
+ 			}
+ 			top += height;
+diff --git a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
+index 0b8cfec..bf69f79 100644
+--- a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
+@@ -499,7 +499,7 @@ void BottomInfo::layoutDateText() {
+ 		: updated
+ 		? (tr::lng_ephemeral_updated(tr::now) + ' ')
+ 		: (_data.flags & Data::Flag::Edited)
+-		? (tr::lng_edited(tr::now) + ' ')
++		? QString() // Mintgram: a pencil icon instead of "edited".
+ 		: (_data.flags & Data::Flag::EstimateDate)
+ 		? (tr::lng_approximate(tr::now) + ' ')
+ 		: _data.scheduleRepeatPeriod
+@@ -513,9 +513,8 @@ void BottomInfo::layoutDateText() {
+ 			& (Data::Flag::ForwardedDate | Data::Flag::FullDate))
+ 		? Ui::FormatDateTimeSavedFrom(_data.date)
+ 		: QLocale().toString(_data.date.time(), QLocale::ShortFormat));
+-	const auto deletedMark = (_data.flags & Data::Flag::MintgramDeleted)
+-		? (tr::lng_mintgram_deleted(tr::now) + u", "_q)
+-		: QString();
++	// Mintgram: a trash icon instead of "deleted", added below.
++	const auto deletedMark = QString();
+ 	const auto afterAuthor = prefix + deletedMark + date;
+ 	const auto afterAuthorWidth = st::msgDateFont->width(afterAuthor);
+ 	const auto authorWidth = st::msgDateFont->width(author);
+@@ -553,6 +552,18 @@ void BottomInfo::layoutDateText() {
+ 			.textColor = false,
+ 		})).append("  ");
+ 	}
++	if (!full.isEmpty() && !(_data.flags & Data::Flag::Imported)) {
++		if (_data.flags & Data::Flag::MintgramDeleted) {
++			marked.append(
++				Ui::Text::IconEmoji(&st::mintgramDeletedIconEmoji));
++		}
++		if ((_data.flags & Data::Flag::Edited)
++			&& !editedPrimary
++			&& !updated) {
++			marked.append(
++				Ui::Text::IconEmoji(&st::mintgramEditedIconEmoji));
++		}
++	}
+ 	marked.append(full);
+ 	_authorEditedDate.setMarkedText(
+ 		st::msgDateTextStyle,
+diff --git a/Telegram/SourceFiles/history/view/history_view_element.cpp b/Telegram/SourceFiles/history/view/history_view_element.cpp
+index cc09b2c..e22e875 100644
+--- a/Telegram/SourceFiles/history/view/history_view_element.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_element.cpp
+@@ -2334,7 +2334,18 @@ void Element::setTextWithLinks(
+ 		const auto item = data();
+ 		const auto &options = Ui::ItemTextOptions(item);
+ 		clearSpecialOnlyEmoji();
+-		_text.setMarkedText(st::messageTextStyle, text, options, context);
++		if (const auto shown = Mintgram::WithEditOriginal(item, text)) {
++			// Earlier versions of the edited text, faded, above it.
++			auto withOriginal = options;
++			withOriginal.flags |= TextParseColorized;
++			_text.setMarkedText(
++				st::messageTextStyle,
++				*shown,
++				withOriginal,
++				context);
++		} else {
++			_text.setMarkedText(st::messageTextStyle, text, options, context);
++		}
+ 		if (!item->_text.empty() && _text.isEmpty()){
+ 			// If server has allowed some text that we've trim-ed entirely,
+ 			// just replace it with something so that UI won't look buggy.
+diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+index 1a9d236..ac24634 100644
+--- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+@@ -5,6 +5,7 @@ the official desktop application for the Telegram messaging service.
+ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
++#include "mintgram/mintgram_settings.h"
+ #include "history/view/history_view_list_widget.h"
+ 
+ #include "api/api_views.h"
+@@ -3649,7 +3650,16 @@ void ListWidget::paintEvent(QPaintEvent *e) {
+ 			context.fullMessageSelected = selection.fullMessageSelected;
+ 			context.messageSelection = selection.messageSelection;
+ 			context.highlight = _highlighter.state(item);
+-			view->draw(p, context);
++			{
++				const auto mintgramOpacity = Mintgram::ItemOpacity(view->data());
++				if (mintgramOpacity < 1.) {
++					p.setOpacity(mintgramOpacity);
++				}
++				view->draw(p, context);
++				if (mintgramOpacity < 1.) {
++					p.setOpacity(1.);
++				}
++			}
+ 			if (view == keptToPaint) {
+ 				markKeptPainted();
+ 			}
+diff --git a/Telegram/SourceFiles/history/view/history_view_message.cpp b/Telegram/SourceFiles/history/view/history_view_message.cpp
+index 0d06b51..65c0f1f 100644
+--- a/Telegram/SourceFiles/history/view/history_view_message.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_message.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "history/view/history_view_message.h"
++#include "mintgram/mintgram_settings.h"
+ 
+ #include "api/api_suggest_post.h"
+ #include "api/api_transcribes.h"
+@@ -3173,6 +3174,13 @@ void Message::paintText(
+ 	}
+ 
+ 	auto highlightRequest = context.computeHighlightCache();
++	auto mintgramColors = std::vector<Ui::Text::SpecialColor>();
++	auto mintgramPen = QPen();
++	const auto colors = Mintgram::TextColors(
++		context.st->highlightColors(),
++		stm->historyTextFg->c,
++		mintgramColors,
++		mintgramPen);
+ 	text().draw(p, {
+ 		.position = trect.topLeft(),
+ 		.availableWidth = std::max(textRealWidth(), trect.width()),
+@@ -3181,7 +3189,7 @@ void Message::paintText(
+ 		.blockquote = context.quoteCache(
+ 			contentColorCollectible(),
+ 			contentColorIndex()),
+-		.colors = context.st->highlightColors(),
++		.colors = colors,
+ 		.spoiler = Ui::Text::DefaultSpoilerCache(),
+ 		.now = context.now,
+ 		.pausedEmoji = context.paused || On(PowerSaving::kEmojiChat),
+diff --git a/Telegram/SourceFiles/mintgram/mintgram_settings.cpp b/Telegram/SourceFiles/mintgram/mintgram_settings.cpp
+index e6010ba..44909af 100644
+--- a/Telegram/SourceFiles/mintgram/mintgram_settings.cpp
++++ b/Telegram/SourceFiles/mintgram/mintgram_settings.cpp
+@@ -22,6 +22,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "history/history_item.h"
+ #include "main/main_session.h"
+ #include "settings.h"
++#include "ui/text/text.h"
++#include "window/themes/window_theme.h"
+ 
+ #include <QtCore/QDir>
+ #include <QtCore/QFile>
+@@ -160,12 +162,30 @@ constexpr Field kFields[] = {
+ 	{ "hidePremium", &Settings::hidePremium },
+ 	{ "showPeerId", &Settings::showPeerId },
+ 	{ "trackEdits", &Settings::trackEdits },
++	{ "showEditOriginal", &Settings::showEditOriginal },
++	{ "strikeEditOriginal", &Settings::strikeEditOriginal },
++	{ "readOnSend", &Settings::readOnSend },
++	{ "alwaysOnline", &Settings::alwaysOnline },
++	{ "oledTheme", &Settings::oledTheme },
++	{ "streamProof", &Settings::streamProof },
+ 	{ "antiCaps", &Settings::antiCaps },
+ 	{ "confirmCalls", &Settings::confirmCalls },
+ 	{ "skipCallRating", &Settings::skipCallRating },
+ 	{ "themeInitialized", &Settings::themeInitialized },
+ };
+ 
++struct IntField {
++	const char *key;
++	int Settings::*member;
++};
++
++constexpr IntField kIntFields[] = {
++	{ "deletedOpacity", &Settings::deletedOpacity },
++	{ "editedOpacity", &Settings::editedOpacity },
++};
++
++constexpr auto kEditOriginalColor = 8;
++
+ struct State {
+ 	Settings settings;
+ 	bool loaded = false;
+@@ -203,6 +223,15 @@ void Load(State &state) {
+ 			state.settings.*(field.member) = value.toBool();
+ 		}
+ 	}
++	for (const auto &field : kIntFields) {
++		const auto value = object.value(QString::fromLatin1(field.key));
++		if (value.isDouble()) {
++			state.settings.*(field.member) = std::clamp(
++				value.toInt(),
++				0,
++				100);
++		}
++	}
+ }
+ 
+ void Save(const Settings &settings) {
+@@ -212,6 +241,11 @@ void Save(const Settings &settings) {
+ 			QString::fromLatin1(field.key),
+ 			settings.*(field.member));
+ 	}
++	for (const auto &field : kIntFields) {
++		object.insert(
++			QString::fromLatin1(field.key),
++			settings.*(field.member));
++	}
+ 	const auto path = SettingsPath();
+ 	QDir().mkpath(QFileInfo(path).absolutePath());
+ 	auto file = QFile(path);
+@@ -317,6 +351,14 @@ void RecordEdit(not_null<HistoryItem*> item, const QString &previousText) {
+ 	if (list.size() < kMaxVersions) {
+ 		list.push_back(previousText);
+ 	}
++	// Show the earlier version above the text once the edit is applied.
++	const auto session = &item->history()->session();
++	const auto id = item->fullId();
++	crl::on_main(session, [=] {
++		if (const auto item = session->data().message(id)) {
++			session->data().requestItemTextRefresh(item);
++		}
++	});
+ }
+ 
+ bool HasEditHistory(not_null<const HistoryItem*> item) {
+@@ -356,3 +398,147 @@ QString PeerIdText(not_null<PeerData*> peer) {
+ }
+ 
+ } // namespace Mintgram
++
++namespace Mintgram {
++
++bool GhostModeEnabled() {
++	const auto &settings = Get();
++	return settings.ghostNoReadReceipts
++		&& settings.ghostNoTyping
++		&& settings.ghostOffline
++		&& settings.ghostNoStoryViews
++		&& settings.ghostNoContentRead;
++}
++
++rpl::producer<bool> GhostModeValue() {
++	return rpl::single(
++		rpl::empty
++	) | rpl::then(
++		Changes()
++	) | rpl::map([] {
++		return GhostModeEnabled();
++	}) | rpl::distinct_until_changed();
++}
++
++void SetGhostMode(bool enabled) {
++	Update([&](Settings &settings) {
++		settings.ghostNoReadReceipts = enabled;
++		settings.ghostNoTyping = enabled;
++		settings.ghostOffline = enabled;
++		settings.ghostNoStoryViews = enabled;
++		settings.ghostNoContentRead = enabled;
++		if (enabled) {
++			settings.alwaysOnline = false;
++		}
++	});
++}
++
++void ReadOnAction(not_null<History*> history) {
++	const auto &settings = Get();
++	if (settings.readOnSend && settings.ghostNoReadReceipts) {
++		SendReadReceipt(history);
++	}
++}
++
++std::optional<TextWithEntities> WithEditOriginal(
++		not_null<const HistoryItem*> item,
++		const TextWithEntities &text) {
++	const auto &settings = Get();
++	if (!settings.trackEdits || !settings.showEditOriginal) {
++		return std::nullopt;
++	}
++	const auto &edits = Current().edits;
++	if (edits.empty()) {
++		return std::nullopt;
++	}
++	const auto i = edits.find(std::make_pair(
++		item->history()->session().uniqueId(),
++		item->fullId()));
++	if (i == end(edits) || i->second.empty()) {
++		return std::nullopt;
++	}
++	auto result = TextWithEntities();
++	for (const auto &version : i->second) {
++		const auto from = int(result.text.size());
++		result.text.append(version);
++		const auto length = int(version.size());
++		result.entities.push_back(EntityInText(
++			EntityType::Colorized,
++			from,
++			length,
++			QString(QChar(kEditOriginalColor + 1))));
++		if (settings.strikeEditOriginal) {
++			result.entities.push_back(EntityInText(
++				EntityType::StrikeOut,
++				from,
++				length));
++		}
++		result.text.append(QChar('\n'));
++	}
++	result.append(text);
++	return result;
++}
++
++std::span<Ui::Text::SpecialColor> TextColors(
++		std::span<Ui::Text::SpecialColor> base,
++		const QColor &textColor,
++		std::vector<Ui::Text::SpecialColor> &storage,
++		QPen &pen) {
++	if (Current().edits.empty()) {
++		return base;
++	}
++	storage.assign(base.begin(), base.end());
++	auto color = textColor;
++	color.setAlphaF(color.alphaF() * Get().editedOpacity / 100.);
++	pen = QPen(color);
++	while (storage.size() < kEditOriginalColor) {
++		storage.push_back({ &pen, &pen });
++	}
++	storage.push_back({ &pen, &pen });
++	return storage;
++}
++
++float64 ItemOpacity(not_null<const HistoryItem*> item) {
++	if (Current().keptDeleted.empty() || !IsKeptDeleted(item)) {
++		return 1.;
++	}
++	return std::max(Get().deletedOpacity, 5) / 100.;
++}
++
++void RefreshKeptItems(not_null<Main::Session*> session) {
++	const auto &state = Current();
++	const auto owner = &session->data();
++	const auto uniqueId = session->uniqueId();
++	for (const auto &entry : state.edits) {
++		const auto &key = entry.first;
++		if (key.first == uniqueId) {
++			if (const auto item = owner->message(key.second)) {
++				owner->requestItemTextRefresh(item);
++			}
++		}
++	}
++	for (const auto &key : state.keptDeleted) {
++		if (key.first == uniqueId) {
++			if (const auto item = owner->message(key.second)) {
++				owner->requestItemRepaint(item);
++			}
++		}
++	}
++}
++
++QString NightThemeFile() {
++	return Get().oledTheme
++		? u":/gui/night_oled.tdesktop-theme"_q
++		: u":/gui/night.tdesktop-theme"_q;
++}
++
++void ApplyOledTheme() {
++	if (!Window::Theme::IsNightMode()) {
++		Window::Theme::ToggleNightMode(NightThemeFile());
++	} else {
++		Window::Theme::Apply(NightThemeFile());
++	}
++	Window::Theme::KeepApplied();
++}
++
++} // namespace Mintgram
+diff --git a/Telegram/SourceFiles/mintgram/mintgram_settings.h b/Telegram/SourceFiles/mintgram/mintgram_settings.h
+index c5c49fd..b5ab654 100644
+--- a/Telegram/SourceFiles/mintgram/mintgram_settings.h
++++ b/Telegram/SourceFiles/mintgram/mintgram_settings.h
+@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ 
+ class HistoryItem;
+ class History;
++class QWidget;
+ class PeerData;
+ class UserData;
+ 
+@@ -15,6 +16,10 @@ namespace Main {
+ class Session;
+ } // namespace Main
+ 
++namespace Ui::Text {
++struct SpecialColor;
++} // namespace Ui::Text
++
+ namespace Mintgram {
+ 
+ struct Settings {
+@@ -34,8 +39,22 @@ struct Settings {
+ 	bool hidePremium = false;
+ 	bool showPeerId = false;
+ 	bool trackEdits = false;
++	bool showEditOriginal = true;
++	bool strikeEditOriginal = false;
+ 	bool antiCaps = false;
+ 
++	// Ghost Mode extras.
++	bool readOnSend = false;
++	bool alwaysOnline = false;
++
++	// Appearance and privacy.
++	bool oledTheme = false;
++	bool streamProof = false;
++
++	// Opacity in percent, 0 to 100.
++	int deletedOpacity = 40;
++	int editedOpacity = 40;
++
+ 	// Calls.
+ 	bool confirmCalls = false;
+ 	bool skipCallRating = false;
+@@ -75,6 +94,43 @@ void RecordEdit(not_null<HistoryItem*> item, const QString &previousText);
+ [[nodiscard]] bool HasEditHistory(not_null<const HistoryItem*> item);
+ [[nodiscard]] QString EditHistoryText(not_null<const HistoryItem*> item);
+ 
++// Ghost Mode as a whole: on when every Ghost Mode switch is on.
++[[nodiscard]] bool GhostModeEnabled();
++[[nodiscard]] rpl::producer<bool> GhostModeValue();
++void SetGhostMode(bool enabled);
++
++// Read on action: sending a message to a chat marks it as read there,
++// even when read receipts are hidden.
++void ReadOnAction(not_null<History*> history);
++
++// Shows the earlier versions of an edited message above its text. They are
++// drawn with the extra color from TextColors() so they can be faded.
++// Returns std::nullopt when there is nothing to show.
++[[nodiscard]] std::optional<TextWithEntities> WithEditOriginal(
++	not_null<const HistoryItem*> item,
++	const TextWithEntities &text);
++
++// The message text colors plus the faded color of earlier versions.
++[[nodiscard]] std::span<Ui::Text::SpecialColor> TextColors(
++	std::span<Ui::Text::SpecialColor> base,
++	const QColor &textColor,
++	std::vector<Ui::Text::SpecialColor> &storage,
++	QPen &pen);
++
++// Opacity to draw a message with: lower for kept deleted messages.
++[[nodiscard]] float64 ItemOpacity(not_null<const HistoryItem*> item);
++
++// Redraws kept deleted and edited messages after a setting change.
++void RefreshKeptItems(not_null<Main::Session*> session);
++
++// Night theme file: pure black when the OLED theme is on.
++[[nodiscard]] QString NightThemeFile();
++void ApplyOledTheme();
++
++// Stream proof: Mintgram windows are left out of screen capture and
++// screen sharing. Windows 10 2004 or newer.
++void InitStreamProof();
++
+ // Bot API style id: users as is, groups with -, channels with -100.
+ [[nodiscard]] QString PeerIdText(not_null<PeerData*> peer);
+ 
+diff --git a/Telegram/SourceFiles/mintgram/mintgram_stream_proof.cpp b/Telegram/SourceFiles/mintgram/mintgram_stream_proof.cpp
+new file mode 100644
+index 0000000..a4a17ab
+--- /dev/null
++++ b/Telegram/SourceFiles/mintgram/mintgram_stream_proof.cpp
+@@ -0,0 +1,80 @@
++/*
++This file is part of Mintgram, a Telegram Desktop based client.
++
++For license and copyright information please follow this link:
++https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
++*/
++#include "mintgram/mintgram_settings.h"
++
++#include <QtCore/QCoreApplication>
++#include <QtCore/QEvent>
++#include <QtCore/QPointer>
++#include <QtWidgets/QApplication>
++#include <QtWidgets/QWidget>
++
++#include "platform/platform_specific.h"
++
++namespace Mintgram {
++namespace {
++
++void ApplyTo(not_null<QWidget*> widget) {
++	if (widget->isWindow() && widget->internalWinId()) {
++		Platform::SetWindowScreenshotProtection(widget, Get().streamProof);
++	}
++}
++
++void ApplyToAll() {
++	for (const auto widget : QApplication::topLevelWidgets()) {
++		if (widget->isVisible()) {
++			ApplyTo(widget);
++		}
++	}
++}
++
++class Filter final : public QObject {
++public:
++	using QObject::QObject;
++
++protected:
++	bool eventFilter(QObject *object, QEvent *event) override {
++		const auto type = event->type();
++		if ((type == QEvent::Show || type == QEvent::WinIdChange)
++			&& object->isWidgetType()) {
++			const auto widget = static_cast<QWidget*>(object);
++			if (widget->isWindow() && Get().streamProof) {
++				ApplyTo(widget);
++			}
++		}
++		return false;
++	}
++
++};
++
++} // namespace
++
++void InitStreamProof() {
++	static auto initialized = false;
++	if (initialized) {
++		return;
++	}
++	initialized = true;
++
++	static auto filter = QPointer<Filter>();
++	filter = new Filter(qApp);
++	qApp->installEventFilter(filter);
++
++	static auto was = Get().streamProof;
++	static auto lifetime = rpl::lifetime();
++	Changes() | rpl::on_next([] {
++		const auto now = Get().streamProof;
++		if (was != now) {
++			was = now;
++			ApplyToAll();
++		}
++	}, lifetime);
++	if (was) {
++		ApplyToAll();
++	}
++}
++
++} // namespace Mintgram
+diff --git a/Telegram/SourceFiles/platform/win/specific_win.cpp b/Telegram/SourceFiles/platform/win/specific_win.cpp
+index 26b22e7..519642a 100644
+--- a/Telegram/SourceFiles/platform/win/specific_win.cpp
++++ b/Telegram/SourceFiles/platform/win/specific_win.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "platform/win/specific_win.h"
++#include "mintgram/mintgram_settings.h"
+ 
+ #include "platform/win/main_window_win.h"
+ #include "platform/win/notifications_manager_win.h"
+@@ -533,6 +534,10 @@ void SetWindowScreenshotProtection(not_null<QWidget*> window, bool enabled) {
+ 		return;
+ 	}
+ 	const auto hwnd = reinterpret_cast<HWND>(handle);
++	if (Mintgram::Get().streamProof) {
++		// Stream proof keeps every Mintgram window out of captures.
++		enabled = true;
++	}
+ 	if (!enabled) {
+ 		SetWindowDisplayAffinity(hwnd, WDA_NONE);
+ 	} else if (!SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)) {
+diff --git a/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp b/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp
+index fbe4b74..5e92e25 100644
+--- a/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp
++++ b/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp
+@@ -6,14 +6,23 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "settings/sections/settings_mintgram.h"
+ 
++#include "core/version.h"
+ #include "lang/lang_keys.h"
++#include "main/main_session.h"
+ #include "mintgram/mintgram_settings.h"
+ #include "settings/sections/settings_main.h"
+ #include "settings/settings_builder.h"
++#include "settings/settings_common.h"
+ #include "settings/settings_common_session.h"
++#include "ui/basic_click_handlers.h"
++#include "ui/painter.h"
+ #include "ui/widgets/buttons.h"
++#include "ui/widgets/continuous_sliders.h"
++#include "ui/widgets/labels.h"
+ #include "ui/wrap/vertical_layout.h"
+ #include "ui/ui_utility.h"
++#include "window/main_window.h"
++#include "window/window_session_controller.h"
+ #include "styles/style_menu_icons.h"
+ #include "styles/style_settings.h"
+ 
+@@ -22,9 +31,21 @@ namespace {
+ 
+ using namespace Builder;
+ 
+-class MintgramSection : public Section<MintgramSection> {
++constexpr auto kChannelUrl = "https://t.me/mintgramclient";
++
++enum class Page {
++	Home,
++	Ghost,
++	Messages,
++	Appearance,
++	Privacy,
++	Calls,
++};
++
++template <Page kPage>
++class PageSection final : public Section<PageSection<kPage>> {
+ public:
+-	MintgramSection(
++	PageSection(
+ 		QWidget *parent,
+ 		not_null<Window::SessionController*> controller);
+ 
+@@ -35,21 +56,33 @@ private:
+ 
+ };
+ 
+-void AddToggle(
++using HomeSection = PageSection<Page::Home>;
++using GhostSection = PageSection<Page::Ghost>;
++using MessagesSection = PageSection<Page::Messages>;
++using AppearanceSection = PageSection<Page::Appearance>;
++using PrivacySection = PageSection<Page::Privacy>;
++using CallsSection = PageSection<Page::Calls>;
++
++Ui::SettingsButton *AddToggle(
+ 		SectionBuilder &builder,
+ 		const QString &id,
+ 		rpl::producer<QString> title,
+ 		bool Mintgram::Settings::*field,
+-		QStringList keywords) {
++		QStringList keywords,
++		Fn<void(bool)> changed = nullptr) {
+ 	const auto button = builder.addButton({
+ 		.id = id,
+ 		.title = std::move(title),
+ 		.st = &st::settingsButtonNoIcon,
+-		.toggled = rpl::single(Mintgram::Get().*field),
++		.toggled = rpl::single(
++			Mintgram::Get().*field
++		) | rpl::then(Mintgram::Changes() | rpl::map([=] {
++			return Mintgram::Get().*field;
++		})) | rpl::distinct_until_changed(),
+ 		.keywords = std::move(keywords),
+ 	});
+ 	if (!button) {
+-		return;
++		return nullptr;
+ 	}
+ 	button->toggledValue(
+ 	) | rpl::filter([=](bool checked) {
+@@ -58,10 +91,186 @@ void AddToggle(
+ 		Mintgram::Update([&](Mintgram::Settings &settings) {
+ 			settings.*field = checked;
+ 		});
++		if (changed) {
++			changed(checked);
++		}
+ 	}, button->lifetime());
++	return button;
+ }
+ 
+-void BuildGhostMode(SectionBuilder &builder) {
++void AddOpacitySlider(
++		SectionBuilder &builder,
++		const QString &id,
++		rpl::producer<QString> title,
++		int Mintgram::Settings::*field,
++		QStringList keywords) {
++	const auto session = builder.session();
++	builder.addSubsectionTitle({
++		.id = id,
++		.title = std::move(title),
++		.keywords = std::move(keywords),
++	});
++	builder.addControl({
++		.factory = [=](not_null<Ui::VerticalLayout*> container) {
++			auto sliderWithLabel = MakeSliderWithLabel(
++				container.get(),
++				st::settingsScale,
++				st::settingsScaleLabel,
++				st::normalFont->spacew * 2,
++				st::settingsScaleLabel.style.font->width(u"100%"_q),
++				true);
++			const auto slider = sliderWithLabel.slider;
++			const auto label = sliderWithLabel.label;
++			const auto updateLabel = [=](int value) {
++				label->setText(QString::number(value) + '%');
++			};
++			constexpr auto kStep = 5;
++			constexpr auto kSteps = (100 / kStep) + 1;
++			const auto current = Mintgram::Get().*field;
++			slider->setPseudoDiscrete(
++				kSteps,
++				[=](int index) { return index * kStep; },
++				current,
++				updateLabel,
++				[=](int value) {
++					updateLabel(value);
++					Mintgram::Update([&](Mintgram::Settings &settings) {
++						settings.*field = value;
++					});
++					Mintgram::RefreshKeptItems(session);
++				});
++			updateLabel(current);
++			return std::move(sliderWithLabel.widget);
++		},
++		.id = id + u"/slider"_q,
++		.margin = st::settingsBigScalePadding,
++	});
++}
++
++object_ptr<Ui::RpWidget> CreateHeader(not_null<Ui::VerticalLayout*> parent) {
++	auto result = object_ptr<Ui::RpWidget>(parent);
++	const auto raw = result.data();
++	raw->resize(parent->width(), st::mintgramHeaderHeight);
++	const auto version = tr::lng_settings_current_version(
++		tr::now,
++		lt_version,
++		QString::fromLatin1(AppVersionStr));
++	raw->paintOn([=](QPainter &p) {
++		auto hq = PainterHighQualityEnabler(p);
++		const auto width = raw->width();
++		const auto size = st::mintgramHeaderLogoSize;
++		const auto logo = QRect(
++			(width - size) / 2,
++			st::mintgramHeaderLogoTop,
++			size,
++			size);
++		p.drawImage(logo, Window::LogoNoMargin());
++
++		p.setPen(st::windowFg);
++		p.setFont(st::mintgramHeaderTitleFont);
++		p.drawText(
++			QRect(
++				0,
++				st::mintgramHeaderTitleTop,
++				width,
++				st::mintgramHeaderTitleFont->height),
++			tr::lng_mintgram_app_name(tr::now),
++			style::al_top);
++
++		p.setPen(st::windowSubTextFg);
++		p.setFont(st::mintgramHeaderVersionFont);
++		p.drawText(
++			QRect(
++				0,
++				st::mintgramHeaderVersionTop,
++				width,
++				st::mintgramHeaderVersionFont->height),
++			version,
++			style::al_top);
++	});
++	return result;
++}
++
++void BuildHome(SectionBuilder &builder) {
++	builder.addControl({
++		.factory = CreateHeader,
++		.id = u"mintgram/home"_q,
++		.title = tr::lng_mintgram_app_name(),
++		.keywords = { u"mintgram"_q, u"version"_q, u"about"_q },
++	});
++	builder.addDividerText(tr::lng_mintgram_home_about());
++	builder.addSkip();
++
++	builder.addSubsectionTitle(tr::lng_mintgram_categories());
++	builder.addSectionButton({
++		.title = tr::lng_mintgram_ghost_title(),
++		.targetSection = GhostSection::Id(),
++		.icon = { &st::menuIconStealth },
++		.keywords = { u"ghost"_q, u"privacy"_q, u"online"_q },
++	});
++	builder.addSectionButton({
++		.title = tr::lng_mintgram_deleted_edited(),
++		.targetSection = MessagesSection::Id(),
++		.icon = { &st::menuIconDelete },
++		.keywords = { u"deleted"_q, u"edited"_q, u"messages"_q },
++	});
++	builder.addSectionButton({
++		.title = tr::lng_mintgram_appearance_title(),
++		.targetSection = AppearanceSection::Id(),
++		.icon = { &st::menuIconPalette },
++		.keywords = { u"oled"_q, u"theme"_q, u"premium"_q, u"ads"_q },
++	});
++	builder.addSectionButton({
++		.title = tr::lng_mintgram_privacy_page(),
++		.targetSection = PrivacySection::Id(),
++		.icon = { &st::menuIconLock },
++		.keywords = { u"stream"_q, u"screen"_q, u"capture"_q },
++	});
++	builder.addSectionButton({
++		.title = tr::lng_mintgram_calls_title(),
++		.targetSection = CallsSection::Id(),
++		.icon = { &st::menuIconPhone },
++		.keywords = { u"calls"_q },
++	});
++	builder.addSkip();
++	builder.addDivider();
++	builder.addSkip();
++
++	builder.addSubsectionTitle(tr::lng_mintgram_links());
++	builder.addButton({
++		.id = u"mintgram/channel"_q,
++		.title = tr::lng_mintgram_channel(),
++		.icon = { &st::menuIconChannel },
++		.label = rpl::single(u"@mintgramclient"_q),
++		.onClick = [] {
++			UrlClickHandler::Open(QString::fromLatin1(kChannelUrl));
++		},
++		.keywords = { u"channel"_q, u"news"_q, u"mintgram"_q },
++	});
++	builder.addSkip();
++}
++
++void BuildGhost(SectionBuilder &builder) {
++	builder.addSkip();
++	const auto master = builder.addButton({
++		.id = u"mintgram/ghost/all"_q,
++		.title = tr::lng_mintgram_ghost_toggle(),
++		.icon = { &st::menuIconStealth },
++		.toggled = Mintgram::GhostModeValue(),
++		.keywords = { u"ghost"_q, u"invisible"_q, u"stealth"_q },
++	});
++	if (master) {
++		master->toggledValue(
++		) | rpl::filter([](bool checked) {
++			return (checked != Mintgram::GhostModeEnabled());
++		}) | rpl::on_next([](bool checked) {
++			Mintgram::SetGhostMode(checked);
++		}, master->lifetime());
++	}
++	builder.addSkip();
++	builder.addDividerText(tr::lng_mintgram_ghost_toggle_about());
++	builder.addSkip();
++
+ 	builder.addSubsectionTitle({
+ 		.id = u"mintgram/ghost"_q,
+ 		.title = tr::lng_mintgram_ghost_title(),
+@@ -100,13 +309,39 @@ void BuildGhostMode(SectionBuilder &builder) {
+ 	builder.addSkip();
+ 	builder.addDividerText(tr::lng_mintgram_ghost_about());
+ 	builder.addSkip();
++
++	builder.addSubsectionTitle({
++		.id = u"mintgram/ghost/extras"_q,
++		.title = tr::lng_mintgram_ghost_extras(),
++		.keywords = { u"ghost"_q },
++	});
++	AddToggle(
++		builder,
++		u"mintgram/ghost/read-on-send"_q,
++		tr::lng_mintgram_read_on_send(),
++		&Mintgram::Settings::readOnSend,
++		{ u"read"_q, u"action"_q, u"send"_q, u"reply"_q });
++	AddToggle(
++		builder,
++		u"mintgram/ghost/always-online"_q,
++		tr::lng_mintgram_always_online(),
++		&Mintgram::Settings::alwaysOnline,
++		{ u"online"_q, u"always"_q });
++	builder.addSkip();
++	builder.addDividerText(tr::lng_mintgram_ghost_extras_about());
++	builder.addSkip();
+ }
+ 
+ void BuildMessages(SectionBuilder &builder) {
++	const auto session = builder.session();
++	const auto refresh = [=](bool) {
++		Mintgram::RefreshKeptItems(session);
++	};
++
+ 	builder.addSubsectionTitle({
+-		.id = u"mintgram/messages"_q,
+-		.title = tr::lng_mintgram_messages_title(),
+-		.keywords = { u"messages"_q },
++		.id = u"mintgram/deleted"_q,
++		.title = tr::lng_mintgram_deleted_title(),
++		.keywords = { u"deleted"_q },
+ 	});
+ 	AddToggle(
+ 		builder,
+@@ -114,12 +349,57 @@ void BuildMessages(SectionBuilder &builder) {
+ 		tr::lng_mintgram_keep_deleted(),
+ 		&Mintgram::Settings::keepDeletedMessages,
+ 		{ u"anti-delete"_q, u"deleted"_q, u"keep"_q });
++	AddOpacitySlider(
++		builder,
++		u"mintgram/messages/deleted-opacity"_q,
++		tr::lng_mintgram_deleted_opacity(),
++		&Mintgram::Settings::deletedOpacity,
++		{ u"deleted"_q, u"opacity"_q, u"transparency"_q });
++	builder.addSkip();
++	builder.addDivider();
++	builder.addSkip();
++
++	builder.addSubsectionTitle({
++		.id = u"mintgram/edited"_q,
++		.title = tr::lng_mintgram_edited_title(),
++		.keywords = { u"edited"_q },
++	});
+ 	AddToggle(
+ 		builder,
+ 		u"mintgram/messages/edits"_q,
+ 		tr::lng_mintgram_track_edits(),
+ 		&Mintgram::Settings::trackEdits,
+-		{ u"edit"_q, u"history"_q, u"edited"_q });
++		{ u"edit"_q, u"history"_q, u"edited"_q },
++		refresh);
++	AddToggle(
++		builder,
++		u"mintgram/messages/original"_q,
++		tr::lng_mintgram_show_original(),
++		&Mintgram::Settings::showEditOriginal,
++		{ u"original"_q, u"edited"_q, u"before"_q },
++		refresh);
++	AddToggle(
++		builder,
++		u"mintgram/messages/strike"_q,
++		tr::lng_mintgram_strike_original(),
++		&Mintgram::Settings::strikeEditOriginal,
++		{ u"crossed"_q, u"strike"_q, u"original"_q },
++		refresh);
++	AddOpacitySlider(
++		builder,
++		u"mintgram/messages/edited-opacity"_q,
++		tr::lng_mintgram_edited_opacity(),
++		&Mintgram::Settings::editedOpacity,
++		{ u"edited"_q, u"opacity"_q, u"transparency"_q });
++	builder.addSkip();
++	builder.addDividerText(tr::lng_mintgram_edited_about());
++	builder.addSkip();
++
++	builder.addSubsectionTitle({
++		.id = u"mintgram/messages/other"_q,
++		.title = tr::lng_mintgram_other_title(),
++		.keywords = { u"messages"_q },
++	});
+ 	AddToggle(
+ 		builder,
+ 		u"mintgram/messages/caps"_q,
+@@ -137,7 +417,23 @@ void BuildMessages(SectionBuilder &builder) {
+ 	builder.addSkip();
+ }
+ 
+-void BuildInterface(SectionBuilder &builder) {
++void BuildAppearance(SectionBuilder &builder) {
++	builder.addSubsectionTitle({
++		.id = u"mintgram/appearance"_q,
++		.title = tr::lng_mintgram_appearance_title(),
++		.keywords = { u"appearance"_q },
++	});
++	AddToggle(
++		builder,
++		u"mintgram/appearance/oled"_q,
++		tr::lng_mintgram_oled(),
++		&Mintgram::Settings::oledTheme,
++		{ u"oled"_q, u"black"_q, u"amoled"_q, u"theme"_q, u"dark"_q },
++		[](bool) { Mintgram::ApplyOledTheme(); });
++	builder.addSkip();
++	builder.addDividerText(tr::lng_mintgram_oled_about());
++	builder.addSkip();
++
+ 	builder.addSubsectionTitle({
+ 		.id = u"mintgram/interface"_q,
+ 		.title = tr::lng_mintgram_privacy_title(),
+@@ -160,18 +456,27 @@ void BuildInterface(SectionBuilder &builder) {
+ 		u"mintgram/interface/id"_q,
+ 		tr::lng_mintgram_show_id(),
+ 		&Mintgram::Settings::showPeerId,
+-		{ u"id"_q, u"copy"_q, u"user id"_q });
++		{ u"id"_q, u"copy"_q, u"user id"_q, u"account date"_q });
+ 	builder.addSkip();
+ 	builder.addDividerText(tr::lng_mintgram_chats_about());
+ 	builder.addSkip();
+ }
+ 
++void BuildPrivacy(SectionBuilder &builder) {
++	builder.addSkip();
++	AddToggle(
++		builder,
++		u"mintgram/privacy/stream-proof"_q,
++		tr::lng_mintgram_stream_proof(),
++		&Mintgram::Settings::streamProof,
++		{ u"stream"_q, u"screen"_q, u"capture"_q, u"screenshot"_q });
++	builder.addSkip();
++	builder.addDividerText(tr::lng_mintgram_stream_proof_about());
++	builder.addSkip();
++}
++
+ void BuildCalls(SectionBuilder &builder) {
+-	builder.addSubsectionTitle({
+-		.id = u"mintgram/calls"_q,
+-		.title = tr::lng_mintgram_calls_title(),
+-		.keywords = { u"calls"_q },
+-	});
++	builder.addSkip();
+ 	AddToggle(
+ 		builder,
+ 		u"mintgram/calls/confirm"_q,
+@@ -187,40 +492,90 @@ void BuildCalls(SectionBuilder &builder) {
+ 	builder.addSkip();
+ }
+ 
+-void BuildMintgramSectionContent(SectionBuilder &builder) {
+-	builder.addSkip();
+-	BuildGhostMode(builder);
+-	BuildMessages(builder);
+-	BuildInterface(builder);
+-	BuildCalls(builder);
+-}
+-
+-const auto kMeta = BuildHelper({
+-	.id = MintgramSection::Id(),
++const auto kHomeMeta = BuildHelper({
++	.id = HomeSection::Id(),
+ 	.parentId = MainId(),
+ 	.title = &tr::lng_settings_mintgram,
+-	.icon = &st::menuIconSettings,
+-}, [](SectionBuilder &builder) {
+-	BuildMintgramSectionContent(builder);
+-});
++	.icon = &st::menuIconCustomize,
++}, BuildHome);
++
++const auto kGhostMeta = BuildHelper({
++	.id = GhostSection::Id(),
++	.parentId = HomeSection::Id(),
++	.title = &tr::lng_mintgram_ghost_title,
++	.icon = &st::menuIconStealth,
++}, BuildGhost);
++
++const auto kMessagesMeta = BuildHelper({
++	.id = MessagesSection::Id(),
++	.parentId = HomeSection::Id(),
++	.title = &tr::lng_mintgram_deleted_edited,
++	.icon = &st::menuIconDelete,
++}, BuildMessages);
++
++const auto kAppearanceMeta = BuildHelper({
++	.id = AppearanceSection::Id(),
++	.parentId = HomeSection::Id(),
++	.title = &tr::lng_mintgram_appearance_title,
++	.icon = &st::menuIconPalette,
++}, BuildAppearance);
++
++const auto kPrivacyMeta = BuildHelper({
++	.id = PrivacySection::Id(),
++	.parentId = HomeSection::Id(),
++	.title = &tr::lng_mintgram_privacy_page,
++	.icon = &st::menuIconLock,
++}, BuildPrivacy);
+ 
+-const SectionBuildMethod kMintgramSection = kMeta.build;
++const auto kCallsMeta = BuildHelper({
++	.id = CallsSection::Id(),
++	.parentId = HomeSection::Id(),
++	.title = &tr::lng_mintgram_calls_title,
++	.icon = &st::menuIconPhone,
++}, BuildCalls);
++
++[[nodiscard]] const BuildHelper &MetaFor(Page page) {
++	switch (page) {
++	case Page::Home: return kHomeMeta;
++	case Page::Ghost: return kGhostMeta;
++	case Page::Messages: return kMessagesMeta;
++	case Page::Appearance: return kAppearanceMeta;
++	case Page::Privacy: return kPrivacyMeta;
++	case Page::Calls: return kCallsMeta;
++	}
++	Unexpected("Page in Settings::MetaFor.");
++}
++
++[[nodiscard]] rpl::producer<QString> TitleFor(Page page) {
++	switch (page) {
++	case Page::Home: return tr::lng_settings_mintgram();
++	case Page::Ghost: return tr::lng_mintgram_ghost_title();
++	case Page::Messages: return tr::lng_mintgram_deleted_edited();
++	case Page::Appearance: return tr::lng_mintgram_appearance_title();
++	case Page::Privacy: return tr::lng_mintgram_privacy_page();
++	case Page::Calls: return tr::lng_mintgram_calls_title();
++	}
++	Unexpected("Page in Settings::TitleFor.");
++}
+ 
+-MintgramSection::MintgramSection(
++template <Page kPage>
++PageSection<kPage>::PageSection(
+ 	QWidget *parent,
+ 	not_null<Window::SessionController*> controller)
+-: Section(parent, controller) {
++: Section<PageSection<kPage>>(parent, controller) {
+ 	setupContent();
+ }
+ 
+-rpl::producer<QString> MintgramSection::title() {
+-	return tr::lng_settings_mintgram();
++template <Page kPage>
++rpl::producer<QString> PageSection<kPage>::title() {
++	return TitleFor(kPage);
+ }
+ 
+-void MintgramSection::setupContent() {
++template <Page kPage>
++void PageSection<kPage>::setupContent() {
+ 	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
+ 
+-	build(content, kMintgramSection);
++	this->build(content, MetaFor(kPage).build);
+ 
+ 	Ui::ResizeFitChild(this, content);
+ }
+@@ -228,7 +583,7 @@ void MintgramSection::setupContent() {
+ } // namespace
+ 
+ Type MintgramId() {
+-	return MintgramSection::Id();
++	return HomeSection::Id();
+ }
+ 
+ } // namespace Settings
+diff --git a/Telegram/SourceFiles/settings/sections/settings_notifications.cpp b/Telegram/SourceFiles/settings/sections/settings_notifications.cpp
+index 7ee60c0..c1f939c 100644
+--- a/Telegram/SourceFiles/settings/sections/settings_notifications.cpp
++++ b/Telegram/SourceFiles/settings/sections/settings_notifications.cpp
+@@ -496,7 +496,7 @@ void NotificationsCount::prepareNotificationSampleLarge() {
+ 		p.setPen(st::dialogsNameFg);
+ 		p.setFont(st::msgNameFont);
+ 
+-		auto notifyTitle = st::msgNameFont->elided(u"Telegram Desktop"_q, rectForName.width());
++		auto notifyTitle = st::msgNameFont->elided(u"Mintgram Desktop"_q, rectForName.width());
+ 		p.drawText(rectForName.left(), rectForName.top() + st::msgNameFont->ascent, notifyTitle);
+ 
+ 		st::notifyClose.icon.paint(p, w - st::notifyClosePos.x() - st::notifyClose.width + st::notifyClose.iconPosition.x(), st::notifyClosePos.y() + st::notifyClose.iconPosition.y(), w);
+diff --git a/Telegram/SourceFiles/settings/settings.style b/Telegram/SourceFiles/settings/settings.style
+index fe06e4f..36ab6cc 100644
+--- a/Telegram/SourceFiles/settings/settings.style
++++ b/Telegram/SourceFiles/settings/settings.style
+@@ -810,3 +810,11 @@ logoutIconClearCache: icon {{ "logout/clear_cache-24x24", menuIconColor }};
+ logoutIconContactSupport: icon {{ "logout/contact_support-24x24", menuIconColor }};
+ 
+ settingsToastStarIcon: icon {{ "toast/star", toastFg }};
++
++mintgramHeaderHeight: 186px;
++mintgramHeaderLogoSize: 88px;
++mintgramHeaderLogoTop: 18px;
++mintgramHeaderTitleTop: 118px;
++mintgramHeaderVersionTop: 146px;
++mintgramHeaderTitleFont: font(20px semibold);
++mintgramHeaderVersionFont: font(13px);
+diff --git a/Telegram/SourceFiles/ui/chat/chat.style b/Telegram/SourceFiles/ui/chat/chat.style
+index 2b37505..970fe39 100644
+--- a/Telegram/SourceFiles/ui/chat/chat.style
++++ b/Telegram/SourceFiles/ui/chat/chat.style
+@@ -1352,3 +1352,12 @@ toastCheckIcon: icon {{ "toast/check-36x36", toastFg }};
+ 
+ historySummaryStars: icon {{ "chat/summary_stars-24x24", msgServiceFg }};
+ historySummaryArrows: icon {{ "chat/summary_arrows-24x24", msgServiceFg }};
++
++mintgramEditedIconEmoji: IconEmoji {
++	icon: icon{{ "chat/mintgram_edited-11x11", msgInDateFg }};
++	padding: margins(0px, 3px, 3px, 0px);
++}
++mintgramDeletedIconEmoji: IconEmoji {
++	icon: icon{{ "chat/mintgram_deleted-11x11", msgInDateFg }};
++	padding: margins(0px, 3px, 3px, 0px);
++}
+diff --git a/Telegram/SourceFiles/window/notifications_manager_default.cpp b/Telegram/SourceFiles/window/notifications_manager_default.cpp
+index 29207c5..ef97833 100644
+--- a/Telegram/SourceFiles/window/notifications_manager_default.cpp
++++ b/Telegram/SourceFiles/window/notifications_manager_default.cpp
+@@ -1036,7 +1036,7 @@ void Notification::updateNotifyDisplay() {
+ 				: TextWithEntities{ name };
+ 		};
+ 		auto title = options.hideNameAndPhoto
+-			? TextWithEntities{ u"Telegram Desktop"_q }
++			? TextWithEntities{ u"Mintgram Desktop"_q }
+ 			: reminder
+ 			? tr::lng_notification_reminder(tr::now, tr::marked)
+ 			: topicWithChat();
+diff --git a/Telegram/SourceFiles/window/themes/window_theme.cpp b/Telegram/SourceFiles/window/themes/window_theme.cpp
+index 2e3b487..f42e5b4 100644
+--- a/Telegram/SourceFiles/window/themes/window_theme.cpp
++++ b/Telegram/SourceFiles/window/themes/window_theme.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "window/themes/window_theme.h"
++#include "mintgram/mintgram_settings.h"
+ 
+ #include "apiwrap.h"
+ #include "base/crc32hash.h"
+@@ -1481,7 +1482,9 @@ void Revert() {
+ }
+ 
+ QString NightThemePath() {
+-	return kNightThemeFile.utf16();
++	return Mintgram::Get().oledTheme
++		? Mintgram::NightThemeFile()
++		: kNightThemeFile.utf16();
+ }
+ 
+ bool IsNonDefaultBackground() {
+diff --git a/Telegram/SourceFiles/window/window_main_menu.cpp b/Telegram/SourceFiles/window/window_main_menu.cpp
+index f0aeea1..11d77ca 100644
+--- a/Telegram/SourceFiles/window/window_main_menu.cpp
++++ b/Telegram/SourceFiles/window/window_main_menu.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "window/window_main_menu.h"
++#include "mintgram/mintgram_settings.h"
+ 
+ #include "api/api_news_feed.h"
+ #include "apiwrap.h"
+@@ -391,8 +392,8 @@ MainMenu::MainMenu(
+ 	parentResized();
+ 
+ 	_telegram->setMarkedText(tr::link(
+-		u"Telegram Desktop"_q,
+-		u"https://desktop.telegram.org"_q));
++		u"Mintgram Desktop"_q,
++		u"https://t.me/mintgramclient"_q));
+ 	_telegram->setLinksTrusted();
+ 	// The canary version is too long for the "Version {version}" form.
+ 	_version->setMarkedText(
+@@ -714,10 +715,20 @@ void MainMenu::setupMenu() {
+ 
+ 		addAction(
+ 			tr::lng_settings_mintgram(),
+-			{ &st::menuIconStealth }
++			{ &st::menuIconCustomize }
+ 		)->setClickedCallback([=] {
+ 			controller->showSettings(Settings::MintgramId());
+ 		});
++		const auto ghost = addAction(
++			tr::lng_mintgram_ghost_toggle(),
++			{ &st::menuIconStealth }
++		)->toggleOn(Mintgram::GhostModeValue());
++		ghost->toggledChanges(
++		) | rpl::filter([](bool enabled) {
++			return (enabled != Mintgram::GhostModeEnabled());
++		}) | rpl::on_next([](bool enabled) {
++			Mintgram::SetGhostMode(enabled);
++		}, ghost->lifetime());
+ 
+ 		_menu->add(
+ 			object_ptr<Ui::PlainShadow>(_menu),

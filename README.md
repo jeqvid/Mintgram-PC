@@ -17,19 +17,23 @@ This repo doesn't hold a full copy of Telegram Desktop. It holds Mintgram's chan
 ## What the patches change
 
 1. **Branding**: the app is called Mintgram everywhere (window title, tray, About, welcome screen, notifications, Task Manager), and the program is `Mintgram.exe`. It keeps its own data folder (`tdata` next to the exe, or `%APPDATA%\Mintgram`), taskbar group and autostart entry, so it runs alongside official Telegram.
-2. **Mintgram Settings**: a row at the top of Settings. Choices are saved in `tdata/mintgram.json`.
+2. **Mintgram Settings**: a start screen with the Mintgram icon, version and channel link, and pages for Ghost Mode, Deleted & Edited, Appearance, Privacy and Calls. It is in Settings and in the side menu below your profile. Choices are saved in `tdata/mintgram.json`.
 3. **Ghost Mode**, each part a separate switch:
    - Don't send read receipts. Chats are still marked read for you, but not for the sender.
    - Don't send typing and other activity (recording, uploading, choosing a sticker, emoji interactions).
    - Stay offline.
    - Don't mark stories as viewed.
    - Don't mark voice messages, video messages and view-once media as opened.
-4. **Anti-Delete**: messages that others delete stay in the chat with a "deleted" label until you close Mintgram.
-5. **Messages**: keep the earlier versions of edited messages (right-click an edited message, then **Edit history**), and reveal text spoilers automatically.
+4. **Anti-Delete**: messages that others delete stay in the chat, faded (transparency slider, 40% by default) and marked with a trash can, until you close Mintgram.
+5. **Messages**: edited messages show a pencil instead of "edited". With edit history on, the original text is shown faded above the new text (its own transparency slider, 40% by default, and an option to cross it out); right-click for the full **Edit history**. Text spoilers can be revealed automatically.
 6. **Interface**: hide sponsored messages, hide Telegram Premium offers, and add **Copy ID** to the chat list menu. With Ghost Mode on, the chat list menu also has **Send read receipt**, and **Mark as read** sends a real receipt.
 7. **Calls**: ask before placing a call, and skip the rating prompt after a call.
 8. **Menu and profiles**: Mintgram Settings is also in the side menu. With "Show ID and account date" on, user profiles show the ID and an estimated account date (Telegram doesn't tell apps the real date, so it is worked out from the ID and is only a rough guess). The login code screen says Mintgram.
 9. **Anti-caps**: a message written entirely in capitals is sent as normal text.
+11. **Ghost Mode switch**: one switch in the side menu and on the Ghost Mode page turns every Ghost Mode part on or off. Extras: mark a chat as read when you send a message there, and always online.
+12. **OLED theme**: pure black backgrounds (`make_theme.py --oled`).
+13. **Stream proof**: Mintgram windows are left out of screenshots, recordings and screen sharing (Windows 10 2004 or newer).
+14. **Tray icon**: the tray always shows the green $ app icon.
 10. **Theme**: a black and green theme is the default on first start (Settings → Chat Settings → the theme called Mintgram). `scripts/make_theme.py` builds it from Telegram's night theme during the build.
 
 The build also turns off auto-update, since that would replace Mintgram with official Telegram, and turns off crash reports to Telegram.

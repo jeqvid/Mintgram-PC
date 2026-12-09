@@ -263,6 +263,9 @@ jobs:
         shell: pwsh
         run: |
           $res = "$env:TBUILD\$env:TD_DIR_NAME\Telegram\Resources\night.tdesktop-theme"
+          $oled = "$env:TBUILD\$env:TD_DIR_NAME\Telegram\Resources\night_oled.tdesktop-theme"
+          python mintgram\scripts\make_theme.py $res $oled --oled
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           python mintgram\scripts\make_theme.py $res "$res.new"
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Move-Item -Force "$res.new" $res

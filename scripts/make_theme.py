@@ -1,6 +1,8 @@
 """Builds the Mintgram black and green theme from the stock night theme.
 
-Usage: make_theme.py <night.tdesktop-theme in> <night.tdesktop-theme out>
+Usage: make_theme.py <night.tdesktop-theme in> <out> [--oled]
+
+With --oled the darkest surfaces become pure black, for OLED screens.
 
 Blue accents become green, the blue-grey surfaces become near-black and the
 chat wallpaper becomes plain black. Everything else (contrast, alpha,
@@ -52,6 +54,22 @@ def convert(r, g, b):
     return round(r * 255), round(g * 255), round(b * 255)
 
 
+OLED = False
+
+
+def oled(r, g, b):
+    # Near-black surfaces (windows, panels, bubbles in) become black, the
+    # slightly lighter ones keep a little depth so the layout stays readable.
+    h, s, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+    if s < 0.35 and v < 0.11:
+        return 0, 0, 0
+    if s < 0.35 and v < 0.20:
+        v = v * 0.55
+        r, g, b = colorsys.hsv_to_rgb(h, s, v)
+        return round(r * 255), round(g * 255), round(b * 255)
+    return r, g, b
+
+
 def convert_line(line):
     m = LINE.match(line)
     if not m:
@@ -59,6 +77,13 @@ def convert_line(line):
     prefix, rgb, alpha, suffix = m.groups()
     r, g, b = (int(rgb[i:i + 2], 16) for i in (0, 2, 4))
     r, g, b = convert(r, g, b)
+    if OLED and not alpha:
+        name = prefix.strip().rstrip(":").strip()
+        if name.startswith("msgInBg") or name.startswith("msgServiceBg"):
+            # Incoming bubbles stay visible on the black wallpaper.
+            r, g, b = (0x1a, 0x1c, 0x1b) if name == "msgInBg" else (0x24, 0x27, 0x25)
+        else:
+            r, g, b = oled(r, g, b)
     return "%s#%02x%02x%02x%s%s" % (prefix, r, g, b, alpha or "", suffix)
 
 
@@ -78,4 +103,5 @@ def main(src, dst):
 
 
 if __name__ == "__main__":
+    OLED = "--oled" in sys.argv[3:]
     main(sys.argv[1], sys.argv[2])
