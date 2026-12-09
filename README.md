@@ -34,6 +34,7 @@ This repo doesn't hold a full copy of Telegram Desktop. It holds Mintgram's chan
 12. **OLED theme**: pure black backgrounds (`make_theme.py --oled`).
 13. **Stream proof**: Mintgram windows are left out of screenshots, recordings and screen sharing (Windows 10 2004 or newer).
 14. **Tray icon**: the tray always shows the green $ app icon.
+15. **Open by ID**: Mintgram Settings → Open profile by ID, or type an ID in the chat search. Works for accounts Mintgram has already seen (Telegram needs that); for others it tries the server once and says so if it can't.
 10. **Theme**: a black and green theme is the default on first start (Settings → Chat Settings → the theme called Mintgram). `scripts/make_theme.py` builds it from Telegram's night theme during the build.
 
 The build also turns off auto-update, since that would replace Mintgram with official Telegram, and turns off crash reports to Telegram.

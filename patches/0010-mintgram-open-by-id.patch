@@ -1,0 +1,263 @@
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 04bb8fa..776b50b 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2875,6 +2875,7 @@ PRIVATE
+     mainwidget.cpp
+     mainwidget.h
+     mainwindow.cpp
++    mintgram/mintgram_open_by_id.cpp
+     mintgram/mintgram_settings.cpp
+     mintgram/mintgram_settings.h
+     mintgram/mintgram_stream_proof.cpp
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 3e9e498..82cdda1 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -953,6 +953,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_mintgram_privacy_page" = "Privacy";
+ "lng_mintgram_stream_proof" = "Stream proof";
+ "lng_mintgram_stream_proof_about" = "Mintgram windows don't show up in screenshots, screen recordings or screen sharing, so you can stream without showing your chats. Needs Windows 10 version 2004 or newer.";
++"lng_mintgram_tools" = "Tools";
++"lng_mintgram_open_by_id" = "Open profile by ID";
++"lng_mintgram_open_by_id_placeholder" = "User, group or channel ID";
++"lng_mintgram_open_by_id_open" = "Open";
++"lng_mintgram_open_by_id_invalid" = "That isn't an ID. IDs are numbers, like 123456789.";
++"lng_mintgram_open_by_id_unknown" = "Mintgram hasn't seen this account yet. Telegram only opens a profile by ID once the app has come across it, for example in a group you share.";
+ "lng_settings_stickers_emoji" = "Stickers and emoji";
+ "lng_settings_messages" = "Messages";
+ "lng_settings_themes" = "Themes";
+diff --git a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
+index 6a29da0..9d69fec 100644
+--- a/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
++++ b/Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "dialogs/dialogs_inner_widget.h"
++#include "mintgram/mintgram_settings.h"
+ 
+ #include "api/api_chat_filters.h"
+ #include "api/api_feed_events.h"
+@@ -5211,6 +5212,18 @@ void InnerWidget::peerSearchReceived(Api::PeerSearchResult result) {
+ 		return false;
+ 	};
+ 	auto added = base::flat_set<not_null<PeerData*>>();
++	if (const auto byId = Mintgram::PeerById(
++			&_controller->session(),
++			_searchState.query)) {
++		// Mintgram: searching for an ID shows that chat or profile.
++		if (inlist(byId)) {
++			appendToFiltered(byId->owner().history(byId));
++		} else {
++			_peerSearchResults.push_back(
++				std::make_unique<PeerSearchResult>(byId));
++			added.emplace(byId);
++		}
++	}
+ 	for (const auto &sponsored : result.sponsored) {
+ 		const auto peer = sponsored.peer;
+ 		if (inlist(peer) || _sponsoredRemoved.contains(peer)) {
+diff --git a/Telegram/SourceFiles/mintgram/mintgram_open_by_id.cpp b/Telegram/SourceFiles/mintgram/mintgram_open_by_id.cpp
+new file mode 100644
+index 0000000..89bf102
+--- /dev/null
++++ b/Telegram/SourceFiles/mintgram/mintgram_open_by_id.cpp
+@@ -0,0 +1,134 @@
++/*
++This file is part of Mintgram, a Telegram Desktop based client.
++
++For license and copyright information please follow this link:
++https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
++*/
++#include "mintgram/mintgram_settings.h"
++
++#include "apiwrap.h"
++#include "data/data_peer.h"
++#include "data/data_session.h"
++#include "lang/lang_keys.h"
++#include "main/main_session.h"
++#include "ui/layers/generic_box.h"
++#include "ui/widgets/fields/input_field.h"
++#include "window/window_session_controller.h"
++#include "styles/style_layers.h"
++#include "styles/style_widgets.h"
++
++namespace Mintgram {
++
++std::optional<PeerId> ParsePeerId(const QString &text) {
++	auto digits = text.trimmed();
++	digits.remove(QChar(' '));
++	if (digits.startsWith(QChar('#'))) {
++		digits = digits.mid(1);
++	}
++	if (digits.isEmpty() || digits.size() > 20) {
++		return std::nullopt;
++	}
++	for (auto i = 0; i != digits.size(); ++i) {
++		const auto ch = digits[i];
++		if (!ch.isDigit() && !(i == 0 && ch == QChar('-'))) {
++			return std::nullopt;
++		}
++	}
++	auto ok = false;
++	const auto value = digits.toLongLong(&ok);
++	if (!ok || !value) {
++		return std::nullopt;
++	} else if (value > 0) {
++		return peerFromUser(UserId(uint64(value)));
++	} else if (digits.startsWith(u"-100"_q) && digits.size() > 4) {
++		const auto channel = digits.mid(4).toLongLong(&ok);
++		if (ok && channel > 0) {
++			return peerFromChannel(ChannelId(uint64(channel)));
++		}
++		return std::nullopt;
++	}
++	return peerFromChat(ChatId(uint64(-value)));
++}
++
++PeerData *PeerById(
++		not_null<Main::Session*> session,
++		const QString &text) {
++	if (const auto id = ParsePeerId(text)) {
++		return session->data().peerLoaded(*id);
++	}
++	return nullptr;
++}
++
++void OpenPeerById(
++		not_null<Window::SessionController*> controller,
++		const QString &text) {
++	const auto id = ParsePeerId(text);
++	if (!id) {
++		controller->showToast(tr::lng_mintgram_open_by_id_invalid(tr::now));
++		return;
++	}
++	const auto session = &controller->session();
++	if (const auto peer = session->data().peerLoaded(*id)) {
++		controller->showPeerInfo(peer);
++		return;
++	}
++	const auto unknown = [=] {
++		controller->showToast(tr::lng_mintgram_open_by_id_unknown(tr::now));
++	};
++	if (!peerIsUser(*id)) {
++		unknown();
++		return;
++	}
++	// Some accounts can be fetched without having been seen, try once.
++	const auto weak = base::make_weak(controller);
++	const auto peerId = *id;
++	session->api().request(MTPusers_GetUsers(
++		MTP_vector<MTPInputUser>(1, MTP_inputUser(
++			MTP_long(peerToUser(peerId).bare),
++			MTP_long(0)))
++	)).done([=](const MTPVector<MTPUser> &result) {
++		const auto strong = weak.get();
++		if (!strong) {
++			return;
++		}
++		strong->session().data().processUsers(result);
++		if (const auto peer = strong->session().data().peerLoaded(peerId)) {
++			strong->showPeerInfo(peer);
++		} else {
++			strong->showToast(tr::lng_mintgram_open_by_id_unknown(tr::now));
++		}
++	}).fail([=] {
++		if (const auto strong = weak.get()) {
++			strong->showToast(tr::lng_mintgram_open_by_id_unknown(tr::now));
++		}
++	}).send();
++}
++
++void ShowOpenByIdBox(not_null<Window::SessionController*> controller) {
++	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
++		box->setTitle(tr::lng_mintgram_open_by_id());
++		const auto field = box->addRow(object_ptr<Ui::InputField>(
++			box,
++			st::defaultInputField,
++			tr::lng_mintgram_open_by_id_placeholder()));
++		const auto open = [=] {
++			const auto text = field->getLastText();
++			if (!ParsePeerId(text)) {
++				field->showError();
++				return;
++			}
++			box->closeBox();
++			OpenPeerById(controller, text);
++		};
++		field->submits() | rpl::on_next(open, field->lifetime());
++		box->setFocusCallback([=] {
++			field->setFocusFast();
++		});
++		box->addButton(tr::lng_mintgram_open_by_id_open(), open);
++		box->addButton(tr::lng_cancel(), [=] {
++			box->closeBox();
++		});
++	}));
++}
++
++} // namespace Mintgram
+diff --git a/Telegram/SourceFiles/mintgram/mintgram_settings.h b/Telegram/SourceFiles/mintgram/mintgram_settings.h
+index b5ab654..7db7798 100644
+--- a/Telegram/SourceFiles/mintgram/mintgram_settings.h
++++ b/Telegram/SourceFiles/mintgram/mintgram_settings.h
+@@ -16,6 +16,10 @@ namespace Main {
+ class Session;
+ } // namespace Main
+ 
++namespace Window {
++class SessionController;
++} // namespace Window
++
+ namespace Ui::Text {
+ struct SpecialColor;
+ } // namespace Ui::Text
+@@ -131,6 +135,19 @@ void ApplyOledTheme();
+ // screen sharing. Windows 10 2004 or newer.
+ void InitStreamProof();
+ 
++// Open by ID. Accepts Bot API style ids: 123 for users, -123 for groups,
++// -100123 for channels. Telegram only opens accounts the app has already
++// seen, so PeerById() finds loaded ones and OpenPeerById() also asks the
++// server once for users before giving up.
++[[nodiscard]] std::optional<PeerId> ParsePeerId(const QString &text);
++[[nodiscard]] PeerData *PeerById(
++	not_null<Main::Session*> session,
++	const QString &text);
++void OpenPeerById(
++	not_null<Window::SessionController*> controller,
++	const QString &text);
++void ShowOpenByIdBox(not_null<Window::SessionController*> controller);
++
+ // Bot API style id: users as is, groups with -, channels with -100.
+ [[nodiscard]] QString PeerIdText(not_null<PeerData*> peer);
+ 
+diff --git a/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp b/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp
+index 5e92e25..1bfc56d 100644
+--- a/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp
++++ b/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp
+@@ -236,6 +236,23 @@ void BuildHome(SectionBuilder &builder) {
+ 	builder.addDivider();
+ 	builder.addSkip();
+ 
++	builder.addSubsectionTitle(tr::lng_mintgram_tools());
++	const auto controller = builder.controller();
++	builder.addButton({
++		.id = u"mintgram/open-by-id"_q,
++		.title = tr::lng_mintgram_open_by_id(),
++		.icon = { &st::menuIconProfile },
++		.onClick = [=] {
++			if (controller) {
++				Mintgram::ShowOpenByIdBox(controller);
++			}
++		},
++		.keywords = { u"id"_q, u"open"_q, u"profile"_q, u"user id"_q },
++	});
++	builder.addSkip();
++	builder.addDivider();
++	builder.addSkip();
++
+ 	builder.addSubsectionTitle(tr::lng_mintgram_links());
+ 	builder.addButton({
+ 		.id = u"mintgram/channel"_q,
