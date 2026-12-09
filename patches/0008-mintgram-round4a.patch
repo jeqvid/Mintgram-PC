@@ -1,0 +1,116 @@
+diff --git a/Telegram/SourceFiles/lang/lang_instance.cpp b/Telegram/SourceFiles/lang/lang_instance.cpp
+index 7cd0a3d..f02abe6 100644
+--- a/Telegram/SourceFiles/lang/lang_instance.cpp
++++ b/Telegram/SourceFiles/lang/lang_instance.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "lang/lang_instance.h"
++#include "mintgram/mintgram_settings.h"
+ 
+ #include "core/application.h"
+ #include "storage/serialize_common.h"
+@@ -733,7 +734,8 @@ QString Instance::getNonDefaultValue(const QByteArray &key) const {
+ 
+ void Instance::applyValue(const QByteArray &key, const QByteArray &value) {
+ 	_nonDefaultValues[key] = value;
+-	ParseKeyValue(key, value, [&](ushort key, QString &&value) {
++	ParseKeyValue(key, value, [&](ushort key, QString &&text) {
++		auto value = Mintgram::BrandLangValue(key, std::move(text));
+ 		_nonDefaultSet[key] = 1;
+ 		if (!_derived) {
+ 			_values[key] = std::move(value);
+diff --git a/Telegram/SourceFiles/mintgram/mintgram_settings.cpp b/Telegram/SourceFiles/mintgram/mintgram_settings.cpp
+index 8af72a6..e6010ba 100644
+--- a/Telegram/SourceFiles/mintgram/mintgram_settings.cpp
++++ b/Telegram/SourceFiles/mintgram/mintgram_settings.cpp
+@@ -6,6 +6,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "mintgram/mintgram_settings.h"
+ 
++#include "lang/lang_keys.h"
++
+ #include <cmath>
+ #include <QtCore/QDateTime>
+ #include <QtCore/QLocale>
+@@ -61,6 +63,19 @@ constexpr IdAnchor kIdAnchors[] = {
+ 
+ } // namespace
+ 
++QString BrandLangValue(ushort key, QString value) {
++	value.replace(u"Telegram Desktop"_q, u"Mintgram"_q);
++	if (key == tr::lng_code_from_telegram.base
++		|| key == tr::lng_code_call.base
++		|| key == tr::lng_code_calling.base
++		|| key == tr::lng_code_called.base
++		|| key == tr::lng_settings_passcode_lock_app.base
++		|| key == tr::lng_passcode_unlock_about.base) {
++		value.replace(u"Telegram"_q, u"Mintgram"_q);
++	}
++	return value;
++}
++
+ QString AntiCaps(const QString &text) {
+ 	if (!Get().antiCaps
+ 		|| text.startsWith('/')
+diff --git a/Telegram/SourceFiles/mintgram/mintgram_settings.h b/Telegram/SourceFiles/mintgram/mintgram_settings.h
+index 92b0eb6..c5c49fd 100644
+--- a/Telegram/SourceFiles/mintgram/mintgram_settings.h
++++ b/Telegram/SourceFiles/mintgram/mintgram_settings.h
+@@ -86,4 +86,8 @@ void RecordEdit(not_null<HistoryItem*> item, const QString &previousText);
+ // is entirely in capitals, and keeps the length so entities stay in place.
+ [[nodiscard]] QString AntiCaps(const QString &text);
+ 
++// Telegram's servers send their own texts for the app and they replace the
++// built-in ones, so the brand name is replaced again after loading them.
++[[nodiscard]] QString BrandLangValue(ushort key, QString value);
++
+ } // namespace Mintgram
+diff --git a/Telegram/SourceFiles/platform/win/tray_win.cpp b/Telegram/SourceFiles/platform/win/tray_win.cpp
+index be54999..69373d9 100644
+--- a/Telegram/SourceFiles/platform/win/tray_win.cpp
++++ b/Telegram/SourceFiles/platform/win/tray_win.cpp
+@@ -226,7 +226,7 @@ void Tray::updateIcon() {
+ 				Core::App().unreadBadge(),
+ 				Core::App().unreadBadgeMuted()),
+ 			true,
+-			Core::App().settings().trayIconMonochrome(),
++			false,
+ 			session && session->supportMode()));
+ 	_icon->updateIcon(forTrayIcon);
+ 	_icon->updateToolTip(Core::TrayIconToolTip());
+diff --git a/Telegram/SourceFiles/window/window_main_menu.cpp b/Telegram/SourceFiles/window/window_main_menu.cpp
+index f3b2586..f0aeea1 100644
+--- a/Telegram/SourceFiles/window/window_main_menu.cpp
++++ b/Telegram/SourceFiles/window/window_main_menu.cpp
+@@ -708,6 +708,17 @@ void MainMenu::setupMenu() {
+ 
+ 		SetupMenuBots(_menu, controller);
+ 
++		_menu->add(
++			object_ptr<Ui::PlainShadow>(_menu),
++			{ 0, st::mainMenuSkip, 0, st::mainMenuSkip });
++
++		addAction(
++			tr::lng_settings_mintgram(),
++			{ &st::menuIconStealth }
++		)->setClickedCallback([=] {
++			controller->showSettings(Settings::MintgramId());
++		});
++
+ 		_menu->add(
+ 			object_ptr<Ui::PlainShadow>(_menu),
+ 			{ 0, st::mainMenuSkip, 0, st::mainMenuSkip });
+@@ -802,12 +813,6 @@ void MainMenu::setupMenu() {
+ 	)->setClickedCallback([=] {
+ 		controller->showSettings();
+ 	});
+-	addAction(
+-		tr::lng_settings_mintgram(),
+-		{ &st::menuIconStealth }
+-	)->setClickedCallback([=] {
+-		controller->showSettings(Settings::MintgramId());
+-	});
+ 
+ 	_nightThemeToggle = addAction(
+ 		tr::lng_menu_night_mode(),
