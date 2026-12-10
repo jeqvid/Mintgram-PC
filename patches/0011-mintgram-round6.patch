@@ -1,0 +1,1020 @@
+diff --git a/Telegram/CMakeLists.txt b/Telegram/CMakeLists.txt
+index 776b50b..86c301d 100644
+--- a/Telegram/CMakeLists.txt
++++ b/Telegram/CMakeLists.txt
+@@ -2875,6 +2875,7 @@ PRIVATE
+     mainwidget.cpp
+     mainwidget.h
+     mainwindow.cpp
++    mintgram/mintgram_history.cpp
+     mintgram/mintgram_open_by_id.cpp
+     mintgram/mintgram_settings.cpp
+     mintgram/mintgram_settings.h
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index 82cdda1..faa9275 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -416,8 +416,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_photo_caption" = "Caption";
+ "lng_photos_comment" = "Comment";
+ 
+-"lng_intro_qr_title" = "Scan From Mobile Telegram";
+-"lng_intro_qr_step1" = "Open Telegram on your phone";
++"lng_intro_qr_title" = "Scan From Mobile Mintgram";
++"lng_intro_qr_step1" = "Open Mintgram on your phone";
+ "lng_intro_qr_step2" = "Go to Settings > Devices > Link Desktop Device";
+ "lng_intro_qr_step3" = "Scan this image to Log In";
+ "lng_intro_qr_phone" = "Log in using phone number";
+@@ -907,7 +907,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_mintgram_messages_title" = "Messages";
+ "lng_mintgram_keep_deleted" = "Keep deleted messages";
+ "lng_mintgram_hide_sponsored" = "Hide sponsored messages";
+-"lng_mintgram_keep_deleted_about" = "Deleted messages and earlier versions of edited messages are kept until you close Mintgram. Right-click an edited message and choose Edit history. Anti-caps sends a message written entirely in capitals as normal text.";
++"lng_mintgram_keep_deleted_about" = "Deleted messages stay in the chat until you close Mintgram, and are saved for good in Deleted history: open the chat's profile, click More, then Deleted history. Edits are saved in Edit history the same way. Anti-caps sends a message written entirely in capitals as normal text.";
+ "lng_mintgram_chats_title" = "Chats";
+ "lng_mintgram_reveal_spoilers" = "Reveal spoilers";
+ "lng_mintgram_deleted" = "deleted";
+@@ -928,7 +928,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_mintgram_profile_id" = "ID";
+ "lng_mintgram_profile_registered" = "Account date (estimate)";
+ "lng_mintgram_app_name" = "Mintgram Desktop";
+-"lng_mintgram_home_about" = "Telegram Desktop with Ghost Mode, kept deleted and edited messages and more.";
+ "lng_mintgram_categories" = "Categories";
+ "lng_mintgram_links" = "Links";
+ "lng_mintgram_channel" = "Mintgram channel";
+@@ -959,6 +958,19 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_mintgram_open_by_id_open" = "Open";
+ "lng_mintgram_open_by_id_invalid" = "That isn't an ID. IDs are numbers, like 123456789.";
+ "lng_mintgram_open_by_id_unknown" = "Mintgram hasn't seen this account yet. Telegram only opens a profile by ID once the app has come across it, for example in a group you share.";
++"lng_mintgram_deleted_history" = "Deleted history";
++"lng_mintgram_edited_history" = "Edit history";
++"lng_mintgram_deleted_history_empty" = "No deleted messages saved for this chat yet. Mintgram saves messages deleted while it's open and Keep deleted messages is on.";
++"lng_mintgram_edited_history_empty" = "No edits saved for this chat yet. Mintgram saves edits made while it's open and Keep edit history is on.";
++"lng_mintgram_history_deleted_at" = "deleted {date}";
++"lng_mintgram_history_edited_at" = "edited {date}, text before the edit";
++"lng_mintgram_history_no_text" = "(no text)";
++"lng_mintgram_history_clear" = "Clear";
++"lng_mintgram_history_clear_sure" = "Clear the saved history for this chat? This can't be undone.";
++"lng_mintgram_restrictions" = "Restriction Bypass";
++"lng_mintgram_bypass_copy" = "Bypass copy protection";
++"lng_mintgram_bypass_screenshots" = "Bypass screenshot protection";
++"lng_mintgram_restrictions_about" = "Copy text and save media in chats and channels that don't allow it. Forwarding stays blocked there, Telegram's servers refuse it. Screenshots and screen recording work in those chats too. View-once and timed media stay protected. Stream proof wins over screenshot bypass.";
+ "lng_settings_stickers_emoji" = "Stickers and emoji";
+ "lng_settings_messages" = "Messages";
+ "lng_settings_themes" = "Themes";
+@@ -1294,7 +1306,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_passcode_touchid" = "You need to enter your passcode\nbefore you can use Touch ID.";
+ "lng_passcode_applewatch" = "You need to enter your passcode\nbefore you can use Watch to unlock.";
+ "lng_passcode_systempwd" = "You need to enter your passcode\nbefore you can use system password.";
+-"lng_passcode_winhello_unlock" = "Telegram wants to unlock with Windows Hello.";
++"lng_passcode_winhello_unlock" = "Mintgram wants to unlock with Windows Hello.";
+ "lng_passcode_touchid_unlock" = "unlock";
+ "lng_passcode_create_button" = "Save Passcode";
+ "lng_passcode_check_button" = "Submit";
+diff --git a/Telegram/SourceFiles/history/history_inner_widget.cpp b/Telegram/SourceFiles/history/history_inner_widget.cpp
+index 455ea9a..47cc292 100644
+--- a/Telegram/SourceFiles/history/history_inner_widget.cpp
++++ b/Telegram/SourceFiles/history/history_inner_widget.cpp
+@@ -4012,6 +4012,9 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
+ }
+ 
+ bool HistoryInner::hasCopyRestriction(HistoryItem *item) const {
++	if (Mintgram::BypassCopyProtection()) {
++		return false;
++	}
+ 	return !_peer->allowsForwarding() || (item && item->forbidsForward());
+ }
+ 
+diff --git a/Telegram/SourceFiles/history/history_item.cpp b/Telegram/SourceFiles/history/history_item.cpp
+index a32c87f..015e04e 100644
+--- a/Telegram/SourceFiles/history/history_item.cpp
++++ b/Telegram/SourceFiles/history/history_item.cpp
+@@ -3536,7 +3536,7 @@ bool HistoryItem::forbidsForward() const {
+ }
+ 
+ bool HistoryItem::forbidsSaving() const {
+-	if (forbidsForward()) {
++	if (forbidsForward() && !Mintgram::BypassCopyProtection()) {
+ 		return true;
+ 	} else if (_media && _media->ttlSeconds()) {
+ 		return true;
+@@ -3548,7 +3548,8 @@ bool HistoryItem::forbidsSaving() const {
+ 
+ bool HistoryItem::allowsMediaDownloadControls() const {
+ 	return !forbidsSaving()
+-		&& _history->peer->allowsForwarding()
++		&& (_history->peer->allowsForwarding()
++			|| Mintgram::BypassCopyProtection())
+ 		&& (!_media || _media->allowsForward());
+ }
+ 
+diff --git a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
+index bf69f79..9914589 100644
+--- a/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_bottom_info.cpp
+@@ -152,6 +152,27 @@ int BottomInfo::firstLineWidth() const {
+ 	return maxWidth() - _effectMaxWidth;
+ }
+ 
++bool BottomInfo::mintgramShowsPencil() const {
++	return (_data.flags & Data::Flag::Edited)
++		&& !(_data.flags & Data::Flag::Updated)
++		&& !(_data.flags & Data::Flag::Imported)
++		&& !(_data.flags & Data::Flag::Sponsored);
++}
++
++int BottomInfo::mintgramIconsWidth() const {
++	auto result = 0;
++	if ((_data.flags & Data::Flag::MintgramDeleted)
++		&& !(_data.flags & Data::Flag::Sponsored)) {
++		result += st::mintgramDeletedInfoIcon.width()
++			+ st::mintgramInfoIconSkip;
++	}
++	if (mintgramShowsPencil()) {
++		result += st::mintgramEditedInfoIcon.width()
++			+ st::mintgramInfoIconSkip;
++	}
++	return result;
++}
++
+ bool BottomInfo::isWide() const {
+ 	return (_data.flags & Data::Flag::Edited)
+ 		|| _data.scheduleRepeatPeriod
+@@ -309,6 +330,22 @@ void BottomInfo::paint(
+ 		authorEditedWidth,
+ 		outerWidth);
+ 
++	if (const auto iconsWidth = mintgramIconsWidth()) {
++		// Mintgram: filled trash and pencil before the time, date colored.
++		const auto color = p.pen().color();
++		right -= iconsWidth;
++		auto left = right;
++		const auto top = position.y() + st::mintgramInfoIconTop;
++		if (_data.flags & Data::Flag::MintgramDeleted) {
++			st::mintgramDeletedInfoIcon.paint(p, left, top, outerWidth, color);
++			left += st::mintgramDeletedInfoIcon.width()
++				+ st::mintgramInfoIconSkip;
++		}
++		if (mintgramShowsPencil()) {
++			st::mintgramEditedInfoIcon.paint(p, left, top, outerWidth, color);
++		}
++	}
++
+ 	if (_data.flags & Data::Flag::Silent) {
+ 		const auto &icon = inverted
+ 			? st->historySilentInvertedIcon()
+@@ -491,9 +528,8 @@ void BottomInfo::layout() {
+ 
+ void BottomInfo::layoutDateText() {
+ 	const auto updated = (_data.flags & Data::Flag::Updated);
+-	const auto editedPrimary = !updated
+-		&& (_data.flags & Data::Flag::EditedPrimary)
+-		&& !(_data.flags & Data::Flag::ForwardedDate);
++	// Mintgram: edited messages show a pencil, never "edited at".
++	const auto editedPrimary = false;
+ 	const auto edited = editedPrimary
+ 		? QString()
+ 		: updated
+@@ -552,18 +588,7 @@ void BottomInfo::layoutDateText() {
+ 			.textColor = false,
+ 		})).append("  ");
+ 	}
+-	if (!full.isEmpty() && !(_data.flags & Data::Flag::Imported)) {
+-		if (_data.flags & Data::Flag::MintgramDeleted) {
+-			marked.append(
+-				Ui::Text::IconEmoji(&st::mintgramDeletedIconEmoji));
+-		}
+-		if ((_data.flags & Data::Flag::Edited)
+-			&& !editedPrimary
+-			&& !updated) {
+-			marked.append(
+-				Ui::Text::IconEmoji(&st::mintgramEditedIconEmoji));
+-		}
+-	}
++	// Mintgram: the pencil and trash icons are painted by paint().
+ 	marked.append(full);
+ 	_authorEditedDate.setMarkedText(
+ 		st::msgDateTextStyle,
+@@ -615,6 +640,7 @@ QSize BottomInfo::countOptimalSize() {
+ 		width += st::historySendStateSpace;
+ 	}
+ 	width += _authorEditedDate.maxWidth();
++	width += mintgramIconsWidth();
+ 	if (!_views.isEmpty()) {
+ 		width += st::historyViewsSpace
+ 			+ _views.maxWidth()
+diff --git a/Telegram/SourceFiles/history/view/history_view_bottom_info.h b/Telegram/SourceFiles/history/view/history_view_bottom_info.h
+index b5485fc..05569e5 100644
+--- a/Telegram/SourceFiles/history/view/history_view_bottom_info.h
++++ b/Telegram/SourceFiles/history/view/history_view_bottom_info.h
+@@ -125,6 +125,9 @@ private:
+ 
+ 	const not_null<::Data::Reactions*> _reactionsOwner;
+ 	Data _data;
++	[[nodiscard]] bool mintgramShowsPencil() const;
++	[[nodiscard]] int mintgramIconsWidth() const;
++
+ 	Ui::Text::String _authorEditedDate;
+ 	Ui::Text::String _views;
+ 	Ui::Text::String _replies;
+diff --git a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+index f89bcef..b7a26d4 100644
+--- a/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+@@ -2999,7 +2999,8 @@ void AddSelectRestrictionAction(
+ 		bool addIcon) {
+ 	const auto peer = item->history()->peer;
+ 	if ((peer->allowsForwarding() && !item->forbidsForward())
+-		|| item->isSponsored()) {
++		|| item->isSponsored()
++		|| Mintgram::BypassCopyProtection()) {
+ 		return;
+ 	}
+ 	if (addIcon && !menu->empty()) {
+diff --git a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+index ac24634..abeef96 100644
+--- a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
++++ b/Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+@@ -7440,7 +7440,8 @@ void ConfirmSendNowSelectedItems(not_null<ListWidget*> widget) {
+ CopyRestrictionType CopyRestrictionTypeFor(
+ 		not_null<PeerData*> peer,
+ 		HistoryItem *item) {
+-	return (peer->allowsForwarding() && (!item || !item->forbidsForward()))
++	return ((peer->allowsForwarding() && (!item || !item->forbidsForward()))
++			|| Mintgram::BypassCopyProtection())
+ 		? CopyRestrictionType::None
+ 		: peer->isUser()
+ 		? CopyRestrictionType::User
+diff --git a/Telegram/SourceFiles/info/media/info_media_list_widget.cpp b/Telegram/SourceFiles/info/media/info_media_list_widget.cpp
+index 2b75257..568e687 100644
+--- a/Telegram/SourceFiles/info/media/info_media_list_widget.cpp
++++ b/Telegram/SourceFiles/info/media/info_media_list_widget.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "info/media/info_media_list_widget.h"
++#include "mintgram/mintgram_settings.h"
+ 
+ #include "base/platform/base_platform_info.h"
+ #include "base/call_delayed.h"
+@@ -2558,8 +2559,9 @@ void ListWidget::performDrag() {
+ 		const auto peer = (_controller->isDownloads() && _pressState.item)
+ 			? _pressState.item->history()->peer.get()
+ 			: _controller->key().peer();
+-		if ((peer && !peer->allowsForwarding())
+-			|| (_pressState.item && _pressState.item->forbidsForward())) {
++		if (((peer && !peer->allowsForwarding())
++			|| (_pressState.item && _pressState.item->forbidsForward()))
++			&& !Mintgram::BypassCopyProtection()) {
+ 			return;
+ 		}
+ 		const auto filepath = document->filepath(true);
+diff --git a/Telegram/SourceFiles/intro/intro_qr.cpp b/Telegram/SourceFiles/intro/intro_qr.cpp
+index f68737f..e6d2ea1 100644
+--- a/Telegram/SourceFiles/intro/intro_qr.cpp
++++ b/Telegram/SourceFiles/intro/intro_qr.cpp
+@@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "ui/wrap/fade_wrap.h"
+ #include "ui/wrap/vertical_layout.h"
+ #include "ui/painter.h"
++#include "window/main_window.h"
+ 
+ #include "styles/style_intro.h"
+ 
+@@ -59,7 +60,7 @@ namespace {
+ }
+ 
+ [[nodiscard]] QColor QrActiveColor() {
+-	return QColor(0x40, 0xA7, 0xE3); // Default windowBgActive.
++	return QColor(0x2F, 0xC2, 0x6B); // Mintgram green.
+ }
+ 
+ [[nodiscard]] not_null<Ui::RpWidget*> PrepareQrWidget(
+@@ -573,10 +574,12 @@ QImage TelegramLogoImage() {
+ 	{
+ 		auto p = QPainter(&result);
+ 		auto hq = PainterHighQualityEnabler(p);
+-		p.setBrush(QrActiveColor());
+-		p.setPen(Qt::NoPen);
+-		p.drawEllipse(QRect(QPoint(), size));
+-		st::introQrPlane.paintInCenter(p, QRect(QPoint(), size));
++		// Mintgram: the green $ app icon in a circle instead of the plane.
++		const auto rect = QRect(QPoint(), size);
++		auto path = QPainterPath();
++		path.addEllipse(rect);
++		p.setClipPath(path);
++		p.drawImage(rect, Window::LogoNoMargin());
+ 	}
+ 	return result;
+ }
+diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_protection.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_protection.cpp
+index 8b3bd64..236fcc2 100644
+--- a/Telegram/SourceFiles/media/view/media_view_overlay_protection.cpp
++++ b/Telegram/SourceFiles/media/view/media_view_overlay_protection.cpp
+@@ -6,7 +6,9 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "media/view/media_view_overlay_widget.h"
++#include "mintgram/mintgram_settings.h"
+ 
++#include "data/data_media_types.h"
+ #include "data/data_story.h"
+ #include "history/history.h"
+ #include "history/history_item.h"
+@@ -23,6 +25,11 @@ bool OverlayWidget::contentNeedsScreenshotProtection() const {
+ 	if (const auto story = _stories ? _stories->story() : nullptr) {
+ 		return story->forbidsForward();
+ 	}
++	if (Mintgram::BypassScreenshotProtection()) {
++		// Self-destructing media stays protected.
++		const auto media = _message ? _message->media() : nullptr;
++		return media && media->ttlSeconds();
++	}
+ 	return (_history && !_history->peer->allowsForwarding())
+ 		|| (_message && _message->forbidsSaving());
+ }
+diff --git a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
+index 07b5a12..8e87b25 100644
+--- a/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
++++ b/Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "media/view/media_view_overlay_widget.h"
++#include "mintgram/mintgram_settings.h"
+ 
+ #include "api/api_attached_stickers.h"
+ #include "api/api_peer_photo.h"
+@@ -1496,7 +1497,9 @@ bool OverlayWidget::hasCopyMediaRestriction(bool skipPremiumCheck) const {
+ 			? !story->canDownloadIfPremium()
+ 			: !story->canDownloadChecked();
+ 	}
+-	return (_history && !_history->peer->allowsForwarding())
++	return (_history
++			&& !_history->peer->allowsForwarding()
++			&& !Mintgram::BypassCopyProtection())
+ 		|| (_message && _message->forbidsSaving())
+ 		|| _screenshotProtected;
+ }
+diff --git a/Telegram/SourceFiles/mintgram/mintgram_history.cpp b/Telegram/SourceFiles/mintgram/mintgram_history.cpp
+new file mode 100644
+index 0000000..01e740f
+--- /dev/null
++++ b/Telegram/SourceFiles/mintgram/mintgram_history.cpp
+@@ -0,0 +1,319 @@
++/*
++This file is part of Mintgram, a Telegram Desktop based client.
++
++For license and copyright information please follow this link:
++https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
++*/
++#include "mintgram/mintgram_settings.h"
++
++#include "base/call_delayed.h"
++#include "base/unixtime.h"
++#include "data/data_peer.h"
++#include "data/data_session.h"
++#include "history/history.h"
++#include "history/history_item.h"
++#include "lang/lang_keys.h"
++#include "main/main_session.h"
++#include "storage/details/storage_file_utilities.h"
++#include "storage/storage_account.h"
++#include "ui/boxes/confirm_box.h"
++#include "ui/layers/generic_box.h"
++#include "ui/widgets/labels.h"
++#include "ui/wrap/vertical_layout.h"
++#include "window/window_session_controller.h"
++#include "styles/style_layers.h"
++#include "styles/style_settings.h"
++
++namespace Mintgram {
++namespace {
++
++using namespace Storage::details;
++
++constexpr auto kFileName = "mintgramhist";
++constexpr auto kVersion = qint32(1);
++constexpr auto kMaxEntries = 20000;
++constexpr auto kMaxTextLength = 4096;
++constexpr auto kMaxShown = 500;
++constexpr auto kSaveDelay = crl::time(3000);
++
++struct Store {
++	std::vector<SavedMessage> list;
++	bool loaded = false;
++	bool saveScheduled = false;
++};
++
++[[nodiscard]] base::flat_map<uint64, Store> &Stores() {
++	static auto result = base::flat_map<uint64, Store>();
++	return result;
++}
++
++void Load(not_null<Main::Session*> session, Store &store) {
++	if (store.loaded) {
++		return;
++	}
++	store.loaded = true;
++	auto &local = session->local();
++	auto file = FileReadDescriptor();
++	if (!ReadEncryptedFile(
++			file,
++			QString::fromLatin1(kFileName),
++			local.basePath(),
++			local.peekLegacyLocalKey())) {
++		return;
++	}
++	auto version = qint32();
++	auto count = quint32();
++	file.stream >> version >> count;
++	if (version != kVersion || !CheckStreamStatus(file.stream)) {
++		return;
++	}
++	auto list = std::vector<SavedMessage>();
++	list.reserve(std::min(count, quint32(kMaxEntries)));
++	for (auto i = quint32(); i != count; ++i) {
++		auto peer = quint64();
++		auto id = qint64();
++		auto date = qint32();
++		auto when = qint32();
++		auto deleted = qint32();
++		auto entry = SavedMessage();
++		file.stream
++			>> peer
++			>> id
++			>> date
++			>> when
++			>> deleted
++			>> entry.author
++			>> entry.text;
++		if (!CheckStreamStatus(file.stream)) {
++			return;
++		}
++		entry.peer = PeerId(peer);
++		entry.id = MsgId(id);
++		entry.date = TimeId(date);
++		entry.when = TimeId(when);
++		entry.deleted = (deleted != 0);
++		list.push_back(std::move(entry));
++	}
++	// Anything saved before the file was read comes after it.
++	list.insert(end(list), begin(store.list), end(store.list));
++	store.list = std::move(list);
++}
++
++void Write(not_null<Main::Session*> session, Store &store) {
++	store.saveScheduled = false;
++	auto size = sizeof(qint32) + sizeof(quint32);
++	for (const auto &entry : store.list) {
++		size += sizeof(quint64) + sizeof(qint64) + 3 * sizeof(qint32)
++			+ (entry.author.size() + entry.text.size() + 2) * sizeof(QChar)
++			+ 2 * sizeof(quint32);
++	}
++	auto &local = session->local();
++	auto data = EncryptedDescriptor(uint32(size));
++	data.stream << kVersion << quint32(store.list.size());
++	for (const auto &entry : store.list) {
++		data.stream
++			<< quint64(entry.peer.value)
++			<< qint64(entry.id.bare)
++			<< qint32(entry.date)
++			<< qint32(entry.when)
++			<< qint32(entry.deleted ? 1 : 0)
++			<< entry.author
++			<< entry.text;
++	}
++	auto file = FileWriteDescriptor(
++		QString::fromLatin1(kFileName),
++		local.basePath());
++	file.writeEncrypted(data, local.peekLegacyLocalKey());
++}
++
++void ScheduleWrite(not_null<Main::Session*> session) {
++	auto &store = Stores()[session->uniqueId()];
++	if (store.saveScheduled) {
++		return;
++	}
++	store.saveScheduled = true;
++	base::call_delayed(kSaveDelay, session.get(), [=] {
++		Write(session, Stores()[session->uniqueId()]);
++	});
++}
++
++[[nodiscard]] QString TextOf(not_null<HistoryItem*> item) {
++	auto result = item->notificationText().text;
++	if (result.size() > kMaxTextLength) {
++		result = result.mid(0, kMaxTextLength) + QChar(0x2026);
++	}
++	return result;
++}
++
++[[nodiscard]] QString AuthorOf(not_null<HistoryItem*> item) {
++	return item->from()->name();
++}
++
++void Add(not_null<HistoryItem*> item, SavedMessage entry) {
++	const auto session = &item->history()->session();
++	auto &store = Stores()[session->uniqueId()];
++	Load(session, store);
++	if (entry.deleted) {
++		// The same message can be reported deleted twice, keep it once.
++		const auto i = ranges::find_if(store.list, [&](const auto &e) {
++			return e.deleted && e.peer == entry.peer && e.id == entry.id;
++		});
++		if (i != end(store.list)) {
++			return;
++		}
++	}
++	store.list.push_back(std::move(entry));
++	if (store.list.size() > kMaxEntries) {
++		store.list.erase(
++			begin(store.list),
++			begin(store.list) + (store.list.size() - kMaxEntries));
++	}
++	ScheduleWrite(session);
++}
++
++[[nodiscard]] QString FormatWhen(TimeId date) {
++	const auto parsed = base::unixtime::parse(date);
++	return QLocale().toString(parsed.date(), QLocale::ShortFormat)
++		+ u", "_q
++		+ QLocale().toString(parsed.time(), QLocale::ShortFormat);
++}
++
++} // namespace
++
++void SaveDeleted(not_null<HistoryItem*> item) {
++	if (!Get().keepDeletedMessages || !item->isRegular()) {
++		return;
++	}
++	Add(item, SavedMessage{
++		.peer = item->history()->peer->id,
++		.id = item->id,
++		.date = item->date(),
++		.when = base::unixtime::now(),
++		.author = AuthorOf(item),
++		.text = TextOf(item),
++		.deleted = true,
++	});
++}
++
++void SaveEdit(not_null<HistoryItem*> item, const QString &previousText) {
++	if (!Get().trackEdits || !item->isRegular()) {
++		return;
++	}
++	auto text = previousText;
++	if (text.size() > kMaxTextLength) {
++		text = text.mid(0, kMaxTextLength) + QChar(0x2026);
++	}
++	Add(item, SavedMessage{
++		.peer = item->history()->peer->id,
++		.id = item->id,
++		.date = item->date(),
++		.when = base::unixtime::now(),
++		.author = AuthorOf(item),
++		.text = std::move(text),
++		.deleted = false,
++	});
++}
++
++std::vector<SavedMessage> SavedFor(not_null<PeerData*> peer, bool deleted) {
++	const auto session = &peer->session();
++	auto &store = Stores()[session->uniqueId()];
++	Load(session, store);
++	auto result = std::vector<SavedMessage>();
++	for (const auto &entry : store.list) {
++		if (entry.peer == peer->id && entry.deleted == deleted) {
++			result.push_back(entry);
++		}
++	}
++	return result;
++}
++
++void ClearSaved(not_null<PeerData*> peer, bool deleted) {
++	const auto session = &peer->session();
++	auto &store = Stores()[session->uniqueId()];
++	Load(session, store);
++	const auto was = store.list.size();
++	store.list.erase(ranges::remove_if(store.list, [&](const auto &e) {
++		return (e.peer == peer->id) && (e.deleted == deleted);
++	}), end(store.list));
++	if (store.list.size() != was) {
++		ScheduleWrite(session);
++	}
++}
++
++void ShowSavedHistoryBox(
++		not_null<Window::SessionController*> controller,
++		not_null<PeerData*> peer,
++		bool deleted) {
++	auto list = SavedFor(peer, deleted);
++	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
++		box->setTitle(deleted
++			? tr::lng_mintgram_deleted_history()
++			: tr::lng_mintgram_edited_history());
++		box->setWidth(st::boxWideWidth);
++		const auto content = box->verticalLayout();
++		if (list.empty()) {
++			content->add(
++				object_ptr<Ui::FlatLabel>(
++					content,
++					(deleted
++						? tr::lng_mintgram_deleted_history_empty()
++						: tr::lng_mintgram_edited_history_empty()),
++					st::mintgramHistoryText),
++				st::mintgramHistoryHeaderPadding);
++		} else {
++			auto shown = 0;
++			for (auto i = list.rbegin(); i != list.rend(); ++i) {
++				if (++shown > kMaxShown) {
++					break;
++				}
++				const auto &entry = *i;
++				const auto header = (entry.author.isEmpty()
++					? QString()
++					: (entry.author + u" · "_q))
++					+ (deleted
++						? tr::lng_mintgram_history_deleted_at(
++							tr::now,
++							lt_date,
++							FormatWhen(entry.when))
++						: tr::lng_mintgram_history_edited_at(
++							tr::now,
++							lt_date,
++							FormatWhen(entry.when)));
++				content->add(
++					object_ptr<Ui::FlatLabel>(
++						content,
++						header,
++						st::mintgramHistoryHeader),
++					st::mintgramHistoryHeaderPadding);
++				const auto text = content->add(
++					object_ptr<Ui::FlatLabel>(
++						content,
++						(entry.text.isEmpty()
++							? tr::lng_mintgram_history_no_text(tr::now)
++							: entry.text),
++						st::mintgramHistoryText),
++					st::mintgramHistoryTextPadding);
++				text->setSelectable(true);
++			}
++		}
++		if (!list.empty()) {
++			box->addLeftButton(tr::lng_mintgram_history_clear(), [=] {
++				controller->show(Ui::MakeConfirmBox({
++					.text = tr::lng_mintgram_history_clear_sure(),
++					.confirmed = [=](Fn<void()> close) {
++						ClearSaved(peer, deleted);
++						close();
++						box->closeBox();
++					},
++					.confirmText = tr::lng_mintgram_history_clear(),
++					.confirmStyle = &st::attentionBoxButton,
++				}));
++			});
++		}
++		box->addButton(tr::lng_close(), [=] {
++			box->closeBox();
++		});
++	}));
++}
++
++} // namespace Mintgram
+diff --git a/Telegram/SourceFiles/mintgram/mintgram_settings.cpp b/Telegram/SourceFiles/mintgram/mintgram_settings.cpp
+index 44909af..81b0a03 100644
+--- a/Telegram/SourceFiles/mintgram/mintgram_settings.cpp
++++ b/Telegram/SourceFiles/mintgram/mintgram_settings.cpp
+@@ -72,7 +72,12 @@ QString BrandLangValue(ushort key, QString value) {
+ 		|| key == tr::lng_code_calling.base
+ 		|| key == tr::lng_code_called.base
+ 		|| key == tr::lng_settings_passcode_lock_app.base
+-		|| key == tr::lng_passcode_unlock_about.base) {
++		|| key == tr::lng_passcode_unlock_about.base
++		|| key == tr::lng_passcode_winhello_unlock.base
++		|| key == tr::lng_intro_qr_title.base
++		|| key == tr::lng_intro_qr_step1.base
++		|| key == tr::lng_intro_qr_step2.base
++		|| key == tr::lng_intro_about.base) {
+ 		value.replace(u"Telegram"_q, u"Mintgram"_q);
+ 	}
+ 	return value;
+@@ -168,6 +173,8 @@ constexpr Field kFields[] = {
+ 	{ "alwaysOnline", &Settings::alwaysOnline },
+ 	{ "oledTheme", &Settings::oledTheme },
+ 	{ "streamProof", &Settings::streamProof },
++	{ "bypassCopyProtection", &Settings::bypassCopyProtection },
++	{ "bypassScreenshotProtection", &Settings::bypassScreenshotProtection },
+ 	{ "antiCaps", &Settings::antiCaps },
+ 	{ "confirmCalls", &Settings::confirmCalls },
+ 	{ "skipCallRating", &Settings::skipCallRating },
+@@ -297,6 +304,7 @@ QVector<MTPint> KeepDeletedMessages(
+ 			continue;
+ 		}
+ 		state.keptDeleted.emplace(session->uniqueId(), item->fullId());
++		SaveDeleted(item);
+ 		owner->requestItemViewRefresh(item);
+ 	}
+ 	return rest;
+@@ -351,6 +359,7 @@ void RecordEdit(not_null<HistoryItem*> item, const QString &previousText) {
+ 	if (list.size() < kMaxVersions) {
+ 		list.push_back(previousText);
+ 	}
++	SaveEdit(item, previousText);
+ 	// Show the earlier version above the text once the edit is applied.
+ 	const auto session = &item->history()->session();
+ 	const auto id = item->fullId();
+@@ -433,6 +442,14 @@ void SetGhostMode(bool enabled) {
+ 	});
+ }
+ 
++bool BypassCopyProtection() {
++	return Get().bypassCopyProtection;
++}
++
++bool BypassScreenshotProtection() {
++	return Get().bypassScreenshotProtection && !Get().streamProof;
++}
++
+ void ReadOnAction(not_null<History*> history) {
+ 	const auto &settings = Get();
+ 	if (settings.readOnSend && settings.ghostNoReadReceipts) {
+diff --git a/Telegram/SourceFiles/mintgram/mintgram_settings.h b/Telegram/SourceFiles/mintgram/mintgram_settings.h
+index 7db7798..b4d2047 100644
+--- a/Telegram/SourceFiles/mintgram/mintgram_settings.h
++++ b/Telegram/SourceFiles/mintgram/mintgram_settings.h
+@@ -55,6 +55,10 @@ struct Settings {
+ 	bool oledTheme = false;
+ 	bool streamProof = false;
+ 
++	// Restriction bypass.
++	bool bypassCopyProtection = false;
++	bool bypassScreenshotProtection = false;
++
+ 	// Opacity in percent, 0 to 100.
+ 	int deletedOpacity = 40;
+ 	int editedOpacity = 40;
+@@ -148,6 +152,32 @@ void OpenPeerById(
+ 	const QString &text);
+ void ShowOpenByIdBox(not_null<Window::SessionController*> controller);
+ 
++// Deleted and edited history, kept on disk encrypted with the account's
++// local key. Saved while Keep deleted messages / Keep edit history are on.
++struct SavedMessage {
++	PeerId peer = 0;
++	MsgId id = 0;
++	TimeId date = 0; // When it was sent.
++	TimeId when = 0; // When it was deleted or edited.
++	QString author;
++	QString text; // The deleted text, or the text before an edit.
++	bool deleted = false;
++};
++void SaveDeleted(not_null<HistoryItem*> item);
++void SaveEdit(not_null<HistoryItem*> item, const QString &previousText);
++[[nodiscard]] std::vector<SavedMessage> SavedFor(
++	not_null<PeerData*> peer,
++	bool deleted);
++void ClearSaved(not_null<PeerData*> peer, bool deleted);
++void ShowSavedHistoryBox(
++	not_null<Window::SessionController*> controller,
++	not_null<PeerData*> peer,
++	bool deleted);
++
++// Restriction bypass: copy and save from protected chats, and screenshots.
++[[nodiscard]] bool BypassCopyProtection();
++[[nodiscard]] bool BypassScreenshotProtection();
++
+ // Bot API style id: users as is, groups with -, channels with -100.
+ [[nodiscard]] QString PeerIdText(not_null<PeerData*> peer);
+ 
+diff --git a/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp b/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp
+index 1bfc56d..6f8d46e 100644
+--- a/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp
++++ b/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp
+@@ -39,6 +39,7 @@ enum class Page {
+ 	Messages,
+ 	Appearance,
+ 	Privacy,
++	Restrictions,
+ 	Calls,
+ };
+ 
+@@ -62,6 +63,7 @@ using MessagesSection = PageSection<Page::Messages>;
+ using AppearanceSection = PageSection<Page::Appearance>;
+ using PrivacySection = PageSection<Page::Privacy>;
+ using CallsSection = PageSection<Page::Calls>;
++using RestrictionsSection = PageSection<Page::Restrictions>;
+ 
+ Ui::SettingsButton *AddToggle(
+ 		SectionBuilder &builder,
+@@ -198,7 +200,6 @@ void BuildHome(SectionBuilder &builder) {
+ 		.title = tr::lng_mintgram_app_name(),
+ 		.keywords = { u"mintgram"_q, u"version"_q, u"about"_q },
+ 	});
+-	builder.addDividerText(tr::lng_mintgram_home_about());
+ 	builder.addSkip();
+ 
+ 	builder.addSubsectionTitle(tr::lng_mintgram_categories());
+@@ -226,6 +227,12 @@ void BuildHome(SectionBuilder &builder) {
+ 		.icon = { &st::menuIconLock },
+ 		.keywords = { u"stream"_q, u"screen"_q, u"capture"_q },
+ 	});
++	builder.addSectionButton({
++		.title = tr::lng_mintgram_restrictions(),
++		.targetSection = RestrictionsSection::Id(),
++		.icon = { &st::menuIconCopy },
++		.keywords = { u"copy"_q, u"protected"_q, u"screenshot"_q, u"save"_q },
++	});
+ 	builder.addSectionButton({
+ 		.title = tr::lng_mintgram_calls_title(),
+ 		.targetSection = CallsSection::Id(),
+@@ -492,6 +499,31 @@ void BuildPrivacy(SectionBuilder &builder) {
+ 	builder.addSkip();
+ }
+ 
++void BuildRestrictions(SectionBuilder &builder) {
++	builder.addSkip();
++	AddToggle(
++		builder,
++		u"mintgram/restrictions/copy"_q,
++		tr::lng_mintgram_bypass_copy(),
++		&Mintgram::Settings::bypassCopyProtection,
++		{ u"copy"_q, u"save"_q, u"protected"_q, u"restriction"_q });
++	AddToggle(
++		builder,
++		u"mintgram/restrictions/screenshots"_q,
++		tr::lng_mintgram_bypass_screenshots(),
++		&Mintgram::Settings::bypassScreenshotProtection,
++		{ u"screenshot"_q, u"recording"_q, u"protected"_q });
++	AddToggle(
++		builder,
++		u"mintgram/restrictions/ads"_q,
++		tr::lng_mintgram_hide_sponsored(),
++		&Mintgram::Settings::hideSponsored,
++		{ u"ads"_q, u"sponsored"_q });
++	builder.addSkip();
++	builder.addDividerText(tr::lng_mintgram_restrictions_about());
++	builder.addSkip();
++}
++
+ void BuildCalls(SectionBuilder &builder) {
+ 	builder.addSkip();
+ 	AddToggle(
+@@ -544,6 +576,13 @@ const auto kPrivacyMeta = BuildHelper({
+ 	.icon = &st::menuIconLock,
+ }, BuildPrivacy);
+ 
++const auto kRestrictionsMeta = BuildHelper({
++	.id = RestrictionsSection::Id(),
++	.parentId = HomeSection::Id(),
++	.title = &tr::lng_mintgram_restrictions,
++	.icon = &st::menuIconCopy,
++}, BuildRestrictions);
++
+ const auto kCallsMeta = BuildHelper({
+ 	.id = CallsSection::Id(),
+ 	.parentId = HomeSection::Id(),
+@@ -558,6 +597,7 @@ const auto kCallsMeta = BuildHelper({
+ 	case Page::Messages: return kMessagesMeta;
+ 	case Page::Appearance: return kAppearanceMeta;
+ 	case Page::Privacy: return kPrivacyMeta;
++	case Page::Restrictions: return kRestrictionsMeta;
+ 	case Page::Calls: return kCallsMeta;
+ 	}
+ 	Unexpected("Page in Settings::MetaFor.");
+@@ -570,6 +610,7 @@ const auto kCallsMeta = BuildHelper({
+ 	case Page::Messages: return tr::lng_mintgram_deleted_edited();
+ 	case Page::Appearance: return tr::lng_mintgram_appearance_title();
+ 	case Page::Privacy: return tr::lng_mintgram_privacy_page();
++	case Page::Restrictions: return tr::lng_mintgram_restrictions();
+ 	case Page::Calls: return tr::lng_mintgram_calls_title();
+ 	}
+ 	Unexpected("Page in Settings::TitleFor.");
+diff --git a/Telegram/SourceFiles/settings/settings.style b/Telegram/SourceFiles/settings/settings.style
+index 36ab6cc..b747a01 100644
+--- a/Telegram/SourceFiles/settings/settings.style
++++ b/Telegram/SourceFiles/settings/settings.style
+@@ -818,3 +818,16 @@ mintgramHeaderTitleTop: 118px;
+ mintgramHeaderVersionTop: 146px;
+ mintgramHeaderTitleFont: font(20px semibold);
+ mintgramHeaderVersionFont: font(13px);
++
++mintgramHistoryHeader: FlatLabel(defaultFlatLabel) {
++	textFg: windowSubTextFg;
++	minWidth: 100px;
++	style: TextStyle(defaultTextStyle) {
++		font: font(12px);
++	}
++}
++mintgramHistoryText: FlatLabel(defaultFlatLabel) {
++	minWidth: 100px;
++}
++mintgramHistoryHeaderPadding: margins(22px, 12px, 22px, 2px);
++mintgramHistoryTextPadding: margins(22px, 0px, 22px, 6px);
+diff --git a/Telegram/SourceFiles/ui/chat/chat.style b/Telegram/SourceFiles/ui/chat/chat.style
+index 970fe39..f5043d9 100644
+--- a/Telegram/SourceFiles/ui/chat/chat.style
++++ b/Telegram/SourceFiles/ui/chat/chat.style
+@@ -1353,11 +1353,7 @@ toastCheckIcon: icon {{ "toast/check-36x36", toastFg }};
+ historySummaryStars: icon {{ "chat/summary_stars-24x24", msgServiceFg }};
+ historySummaryArrows: icon {{ "chat/summary_arrows-24x24", msgServiceFg }};
+ 
+-mintgramEditedIconEmoji: IconEmoji {
+-	icon: icon{{ "chat/mintgram_edited-11x11", msgInDateFg }};
+-	padding: margins(0px, 3px, 3px, 0px);
+-}
+-mintgramDeletedIconEmoji: IconEmoji {
+-	icon: icon{{ "chat/mintgram_deleted-11x11", msgInDateFg }};
+-	padding: margins(0px, 3px, 3px, 0px);
+-}
++mintgramEditedInfoIcon: icon {{ "chat/mintgram_edited-12x12", msgInDateFg }};
++mintgramDeletedInfoIcon: icon {{ "chat/mintgram_deleted-12x12", msgInDateFg }};
++mintgramInfoIconTop: 2px;
++mintgramInfoIconSkip: 3px;
+diff --git a/Telegram/SourceFiles/window/window_peer_menu.cpp b/Telegram/SourceFiles/window/window_peer_menu.cpp
+index 7c472cd..a845a52 100644
+--- a/Telegram/SourceFiles/window/window_peer_menu.cpp
++++ b/Telegram/SourceFiles/window/window_peer_menu.cpp
+@@ -324,6 +324,7 @@ private:
+ 	void addUngroup();
+ 	void addToggleFolder();
+ 	void addToggleUnreadMark();
++	void addMintgramHistory();
+ 	void addToggleArchive();
+ 	void addClearHistory();
+ 	void addDeleteChat();
+@@ -743,6 +744,25 @@ void Filler::addToggleFolder() {
+ 	});
+ }
+ 
++void Filler::addMintgramHistory() {
++	const auto peer = _peer;
++	const auto &settings = Mintgram::Get();
++	if (!peer || peer->isSelf()) {
++		return;
++	}
++	const auto controller = _controller;
++	if (settings.keepDeletedMessages) {
++		_addAction(tr::lng_mintgram_deleted_history(tr::now), [=] {
++			Mintgram::ShowSavedHistoryBox(controller, peer, true);
++		}, &st::menuIconDelete);
++	}
++	if (settings.trackEdits) {
++		_addAction(tr::lng_mintgram_edited_history(tr::now), [=] {
++			Mintgram::ShowSavedHistoryBox(controller, peer, false);
++		}, &st::menuIconEdit);
++	}
++}
++
+ void Filler::addToggleUnreadMark() {
+ 	const auto peer = _peer;
+ 	const auto unread = MarkAsReadMenu::IsUnreadThread(_thread);
+@@ -2034,6 +2054,7 @@ void Filler::fillHistoryActions() {
+ 	addViewDiscussion();
+ 	addDirectMessages();
+ 	addExportChat();
++	addMintgramHistory();
+ 	addTranslate();
+ 	addReport();
+ 	addClearHistory();
+@@ -2063,6 +2084,7 @@ void Filler::fillProfileActions() {
+ 	addViewDiscussion();
+ 	addDirectMessages();
+ 	addExportChat();
++	addMintgramHistory();
+ 	addToggleNoForwards();
+ 	addToggleFolder();
+ 	addBlockUser();
+diff --git a/Telegram/SourceFiles/window/window_session_controller.cpp b/Telegram/SourceFiles/window/window_session_controller.cpp
+index 3acdb31..0ba9ab0 100644
+--- a/Telegram/SourceFiles/window/window_session_controller.cpp
++++ b/Telegram/SourceFiles/window/window_session_controller.cpp
+@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
+ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ */
+ #include "window/window_session_controller.h"
++#include "mintgram/mintgram_settings.h"
+ 
+ #include "api/api_cloud_password.h"
+ #include "api/api_text_entities.h"
+@@ -153,7 +154,8 @@ base::options::toggle OptionExternalMediaViewer({
+ [[nodiscard]] bool HasSavingRestriction(HistoryItem *item) {
+ 	return item
+ 		&& (item->forbidsSaving()
+-			|| !item->history()->peer->allowsForwarding());
++			|| (!item->history()->peer->allowsForwarding()
++				&& !Mintgram::BypassCopyProtection()));
+ }
+ 
+ class MainWindowShow final : public ChatHelpers::Show {
+@@ -2121,7 +2123,9 @@ void SessionController::setupScreenshotProtection() {
+ 		const auto peer = key.peer();
+ 		return peer
+ 			? (Data::AllowsForwardingValue(peer)
+-				| rpl::map(!rpl::mappers::_1))
++				| rpl::map([](bool allows) {
++					return !allows && !Mintgram::BypassScreenshotProtection();
++				}))
+ 			: (rpl::single(false) | rpl::type_erased);
+ 	}) | rpl::flatten_latest(), lifetime());
+ }
