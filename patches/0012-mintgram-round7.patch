@@ -1,0 +1,71 @@
+diff --git a/Telegram/Resources/icons/menu/mintgram_dollar.svg b/Telegram/Resources/icons/menu/mintgram_dollar.svg
+new file mode 100644
+index 0000000..284d480
+--- /dev/null
++++ b/Telegram/Resources/icons/menu/mintgram_dollar.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2v17.6"/><path d="M16.4 7.6c-.5-1.6-2.2-2.7-4.4-2.7-2.6 0-4.5 1.4-4.5 3.4 0 2.1 1.8 2.9 4.5 3.5 2.9.6 4.7 1.5 4.7 3.7 0 2.1-2 3.6-4.7 3.6-2.4 0-4.2-1.2-4.7-3"/></g></svg>
+diff --git a/Telegram/SourceFiles/main/main_domain.h b/Telegram/SourceFiles/main/main_domain.h
+index b9093be..8017388 100644
+--- a/Telegram/SourceFiles/main/main_domain.h
++++ b/Telegram/SourceFiles/main/main_domain.h
+@@ -36,8 +36,9 @@ public:
+ 		std::unique_ptr<Account> account;
+ 	};
+ 
+-	static constexpr auto kMaxAccounts = 3;
+-	static constexpr auto kPremiumMaxAccounts = 6;
++	// Mintgram: up to 50 accounts, with or without Premium.
++	static constexpr auto kMaxAccounts = 50;
++	static constexpr auto kPremiumMaxAccounts = 50;
+ 
+ 	explicit Domain(const QString &dataName);
+ 	~Domain();
+diff --git a/Telegram/SourceFiles/settings/sections/settings_main.cpp b/Telegram/SourceFiles/settings/sections/settings_main.cpp
+index d1d1972..1adbe0b 100644
+--- a/Telegram/SourceFiles/settings/sections/settings_main.cpp
++++ b/Telegram/SourceFiles/settings/sections/settings_main.cpp
+@@ -380,7 +380,7 @@ void BuildSectionButtons(SectionBuilder &builder) {
+ 	builder.addSectionButton({
+ 		.title = tr::lng_settings_mintgram(),
+ 		.targetSection = MintgramId(),
+-		.icon = { &st::menuIconSettings },
++		.icon = { &st::menuIconMintgram },
+ 		.keywords = { u"mintgram"_q, u"ghost"_q, u"client"_q },
+ 	});
+ 
+diff --git a/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp b/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp
+index 6f8d46e..faa5a64 100644
+--- a/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp
++++ b/Telegram/SourceFiles/settings/sections/settings_mintgram.cpp
+@@ -545,7 +545,7 @@ const auto kHomeMeta = BuildHelper({
+ 	.id = HomeSection::Id(),
+ 	.parentId = MainId(),
+ 	.title = &tr::lng_settings_mintgram,
+-	.icon = &st::menuIconCustomize,
++	.icon = &st::menuIconMintgram,
+ }, BuildHome);
+ 
+ const auto kGhostMeta = BuildHelper({
+diff --git a/Telegram/SourceFiles/ui/menu_icons.style b/Telegram/SourceFiles/ui/menu_icons.style
+index 09312ea..14ac9ad 100644
+--- a/Telegram/SourceFiles/ui/menu_icons.style
++++ b/Telegram/SourceFiles/ui/menu_icons.style
+@@ -325,3 +325,4 @@ mediaSpeedSuperFast: icon {{ "player/speed/audiospeed_menu_2.0", mediaviewMenuFg
+ mediaSpeedSuperFastActive: icon {{ "player/speed/audiospeed_menu_2.0", mediaviewTextLinkFg }};
+ 
+ menuIconChangeOrder: icon {{ "player/player_order", menuIconColor }};
++menuIconMintgram: icon {{ "menu/mintgram_dollar-24x24", menuIconColor }};
+diff --git a/Telegram/SourceFiles/window/window_main_menu.cpp b/Telegram/SourceFiles/window/window_main_menu.cpp
+index 11d77ca..686dd68 100644
+--- a/Telegram/SourceFiles/window/window_main_menu.cpp
++++ b/Telegram/SourceFiles/window/window_main_menu.cpp
+@@ -715,7 +715,7 @@ void MainMenu::setupMenu() {
+ 
+ 		addAction(
+ 			tr::lng_settings_mintgram(),
+-			{ &st::menuIconCustomize }
++			{ &st::menuIconMintgram }
+ 		)->setClickedCallback([=] {
+ 			controller->showSettings(Settings::MintgramId());
+ 		});

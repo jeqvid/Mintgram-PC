@@ -36,6 +36,7 @@ This repo doesn't hold a full copy of Telegram Desktop. It holds Mintgram's chan
 14. **Tray icon**: the tray always shows the green $ app icon.
 16. **Deleted and edit history**: deleted messages and the text before each edit are saved for good, encrypted with your account's local key. Open a chat's profile, click More, then **Deleted history** or **Edit history**.
 17. **Restriction Bypass**: copy text and save media in protected chats, and take screenshots there. Forwarding stays blocked (Telegram's servers refuse it) and view-once media stays protected.
+18. **50 accounts**: add up to 50 accounts, with or without Premium.
 15. **Open by ID**: Mintgram Settings → Open profile by ID, or type an ID in the chat search. Works for accounts Mintgram has already seen (Telegram needs that); for others it tries the server once and says so if it can't.
 10. **Theme**: a black and green theme is the default on first start (Settings → Chat Settings → the theme called Mintgram). `scripts/make_theme.py` builds it from Telegram's night theme during the build.
 
