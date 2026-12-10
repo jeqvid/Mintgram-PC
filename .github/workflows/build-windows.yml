@@ -127,6 +127,11 @@ jobs:
           nuget sources Disable -Name "Microsoft Visual Studio Offline Packages"
           nuget sources Add -Source https://api.nuget.org/v3/index.json & exit 0
 
+      - name: Work around the yanked serde 1.0.229.
+        if: steps.done.outputs.cache-hit != 'true'
+        shell: bash
+        run: python mintgram/scripts/fix_yanked_serde.py "$TBUILD/$TD_DIR_NAME/Telegram/build/prepare/prepare.py"
+
       - name: Build libraries.
         id: libs
         if: steps.done.outputs.cache-hit != 'true'
