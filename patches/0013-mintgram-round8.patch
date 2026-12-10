@@ -1,0 +1,46 @@
+diff --git a/Telegram/Resources/icons/menu/mintgram_dollar.svg b/Telegram/Resources/icons/menu/mintgram_dollar.svg
+index 284d480..6bc1376 100644
+--- a/Telegram/Resources/icons/menu/mintgram_dollar.svg
++++ b/Telegram/Resources/icons/menu/mintgram_dollar.svg
+@@ -1 +1,6 @@
+-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2v17.6"/><path d="M16.4 7.6c-.5-1.6-2.2-2.7-4.4-2.7-2.6 0-4.5 1.4-4.5 3.4 0 2.1 1.8 2.9 4.5 3.5 2.9.6 4.7 1.5 4.7 3.7 0 2.1-2 3.6-4.7 3.6-2.4 0-4.2-1.2-4.7-3"/></g></svg>
++<?xml version="1.0" encoding="UTF-8"?>
++<svg width="72px" height="72px" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
++    <g stroke="none" fill="none" fill-rule="evenodd">
++        <path d="M40.25,62.0 L35.72,62.0 L35.69,53.57 Q32.19,53.43 28.91,52.79 Q25.64,52.14 22.53,50.99 L22.53,43.66 Q25.75,45.31 29.04,46.2 Q32.33,47.07 35.72,47.18 L35.72,38.48 L34.79,38.31 Q28.1,37.14 25.29,34.62 Q22.48,32.09 22.48,27.36 Q22.48,22.35 25.91,19.54 Q29.34,16.72 35.69,16.47 L35.72,10.0 L40.25,10.0 L40.25,16.36 Q43.06,16.59 45.85,17.06 Q48.66,17.53 51.49,18.29 L51.49,25.4 Q48.68,24.23 45.88,23.57 Q43.08,22.91 40.25,22.77 L40.25,30.8 L41.15,30.97 Q48.26,32.09 51.13,34.71 Q54.0,37.33 54.0,42.45 Q54.0,47.6 50.58,50.36 Q47.17,53.12 40.25,53.52 L40.25,62.0 Z M35.72,30.16 L35.72,22.86 Q33.73,22.96 32.54,23.93 Q31.35,24.9 31.35,26.39 Q31.35,28.04 32.44,28.98 Q33.53,29.91 35.72,30.16 Z M40.25,39.29 L40.25,47.07 Q42.69,47.05 43.91,46.12 Q45.13,45.2 45.13,43.35 Q45.13,41.45 44.01,40.51 Q42.89,39.57 40.25,39.29 Z" fill="#FFFFFF" fill-rule="evenodd"></path>
++    </g>
++</svg>
+diff --git a/Telegram/SourceFiles/mintgram/mintgram_settings.cpp b/Telegram/SourceFiles/mintgram/mintgram_settings.cpp
+index 81b0a03..141dce3 100644
+--- a/Telegram/SourceFiles/mintgram/mintgram_settings.cpp
++++ b/Telegram/SourceFiles/mintgram/mintgram_settings.cpp
+@@ -66,20 +66,15 @@ constexpr IdAnchor kIdAnchors[] = {
+ } // namespace
+ 
+ QString BrandLangValue(ushort key, QString value) {
+-	value.replace(u"Telegram Desktop"_q, u"Mintgram"_q);
+-	if (key == tr::lng_code_from_telegram.base
+-		|| key == tr::lng_code_call.base
+-		|| key == tr::lng_code_calling.base
+-		|| key == tr::lng_code_called.base
+-		|| key == tr::lng_settings_passcode_lock_app.base
+-		|| key == tr::lng_passcode_unlock_about.base
+-		|| key == tr::lng_passcode_winhello_unlock.base
+-		|| key == tr::lng_intro_qr_title.base
+-		|| key == tr::lng_intro_qr_step1.base
+-		|| key == tr::lng_intro_qr_step2.base
+-		|| key == tr::lng_intro_about.base) {
+-		value.replace(u"Telegram"_q, u"Mintgram"_q);
+-	}
++	// Rebrand every interface label. This runs on the language pack only,
++	// never on message text, so messages that mention Telegram are untouched.
++	// Case-sensitive, so lowercase telegram.org / t.me links stay intact.
++	if (!value.contains(u"Telegram"_q) || value.contains(u"://"_q)) {
++		// Skip URLs like https://t.me/TelegramTips so links keep working.
++		return value;
++	}
++	value.replace(u"Telegram Desktop"_q, u"Mintgram Desktop"_q);
++	value.replace(u"Telegram"_q, u"Mintgram"_q);
+ 	return value;
+ }
+ 
