@@ -1,0 +1,68 @@
+diff --git a/Telegram/Resources/langs/lang.strings b/Telegram/Resources/langs/lang.strings
+index faa9275..faba70c 100644
+--- a/Telegram/Resources/langs/lang.strings
++++ b/Telegram/Resources/langs/lang.strings
+@@ -30,7 +30,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_enable_notifications_from_tray" = "Enable notifications";
+ "lng_open_from_tray" = "Open Telegram";
+ "lng_minimize_to_tray" = "Minimize to Tray";
+-"lng_quit_from_tray" = "Quit Telegram";
++"lng_quit_from_tray" = "Quit Mintgram";
+ "lng_tray_icon_text" = "Telegram is still running here,\nyou can change this in Settings.\nIf it disappears from the tray,\nyou can drag it back from the hidden icons.";
+ 
+ // For lng_month_year or plain month name.
+@@ -931,6 +931,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ "lng_mintgram_categories" = "Categories";
+ "lng_mintgram_links" = "Links";
+ "lng_mintgram_channel" = "Mintgram channel";
++"lng_mintgram_read_all" = "Read all chats";
++"lng_mintgram_read_all_sure" = "Mark every chat as read on all your accounts? This can't be undone.";
++"lng_mintgram_read_all_confirm" = "Read all";
+ "lng_mintgram_ghost_toggle" = "Ghost Mode";
+ "lng_mintgram_ghost_toggle_about" = "Turns on every Ghost Mode switch below at once. You can also turn it on from the side menu.";
+ "lng_mintgram_ghost_extras" = "Extras";
+diff --git a/Telegram/SourceFiles/window/window_main_menu.cpp b/Telegram/SourceFiles/window/window_main_menu.cpp
+index 686dd68..76522e0 100644
+--- a/Telegram/SourceFiles/window/window_main_menu.cpp
++++ b/Telegram/SourceFiles/window/window_main_menu.cpp
+@@ -72,6 +72,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+ #include "window/themes/window_theme.h"
+ #include "window/window_controller.h"
+ #include "window/window_main_menu_helpers.h"
++#include "menu/menu_mark_as_read.h"
+ #include "window/window_peer_menu.h"
+ #include "window/window_session_controller.h"
+ 
+@@ -719,6 +720,32 @@ void MainMenu::setupMenu() {
+ 		)->setClickedCallback([=] {
+ 			controller->showSettings(Settings::MintgramId());
+ 		});
++		addAction(
++			tr::lng_mintgram_read_all(),
++			{ &st::menuIconMarkRead }
++		)->setClickedCallback([=] {
++			const auto markEverything = [] {
++				for (const auto &a : Core::App().domain().accounts()) {
++					if (const auto session = a.account->maybeSession()) {
++						const auto owner = &session->data();
++						MarkAsReadMenu::MarkAsReadChatList(owner->chatsList());
++						if (const auto folder = owner->folderLoaded(
++								Data::Folder::kId)) {
++							MarkAsReadMenu::MarkAsReadChatList(
++								folder->chatsList());
++						}
++					}
++				}
++			};
++			controller->show(Ui::MakeConfirmBox({
++				.text = tr::lng_mintgram_read_all_sure(),
++				.confirmed = [=](Fn<void()> close) {
++					close();
++					markEverything();
++				},
++				.confirmText = tr::lng_mintgram_read_all_confirm(),
++			}));
++		});
+ 		const auto ghost = addAction(
+ 			tr::lng_mintgram_ghost_toggle(),
+ 			{ &st::menuIconStealth }

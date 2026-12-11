@@ -37,6 +37,14 @@ def main() -> int:
     if source.width != source.height:
         print("Warning: icon is not square, it will be stretched.")
 
+    # Transparent glyph (green $ on transparent) for the window, taskbar and
+    # tray icon, so there is no black square behind it. Falls back to the
+    # square icon when the glyph is missing.
+    glyph_path = icon_path.parent / "glyph.png"
+    glyph = (Image.open(glyph_path).convert("RGBA")
+        if glyph_path.is_file()
+        else source)
+
     art = tdesktop / "Telegram" / "Resources" / "art"
 
     def write(name: str, image: Image.Image) -> None:
@@ -48,8 +56,16 @@ def main() -> int:
         write(f"icon{size}@2x.png", with_margin(source, size * 2))
 
     # Window, taskbar and tray icon (window/main_window.cpp loads these).
-    write("logo_256.png", with_margin(source, 256))
-    write("logo_256_no_margin.png", source.resize((256, 256), Image.LANCZOS))
+    # Give logo_256 a wider margin than the app icon so the unread badge in
+    # the corner does not sit on top of the dollar sign.
+    def with_wide_margin(src, size, margin=0.16):
+        inner = round(size * (1 - 2 * margin))
+        canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        off = (size - inner) // 2
+        canvas.paste(src.resize((inner, inner), Image.LANCZOS), (off, off))
+        return canvas
+    write("logo_256.png", with_wide_margin(glyph, 256))
+    write("logo_256_no_margin.png", glyph.resize((256, 256), Image.LANCZOS))
     write("icon_round512@2x.png", with_margin(source, 1024))
 
     ico = art / "icon256.ico"
